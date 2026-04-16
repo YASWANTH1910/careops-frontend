@@ -6,7 +6,6 @@ import {
     Calendar as CalendarIcon,
     Clock,
     MapPin,
-    Globe,
     Plus,
     Link as LinkIcon,
     CheckCircle,
@@ -15,7 +14,6 @@ import {
     List,
     LayoutGrid,
     Settings,
-    User,
     MoreHorizontal,
     Filter,
     Loader
@@ -29,7 +27,7 @@ const TIME_SLOTS = [
 ];
 
 const Bookings = () => {
-    const { bookingConfig, updateBookingConfig, business } = useCareOps();
+    const { bookingConfig, setBookingConfig, business } = useCareOps();
     const navigate = useNavigate();
 
     // Data State
@@ -69,15 +67,16 @@ const Bookings = () => {
     const handleAddService = (e) => {
         e.preventDefault();
         const newService = { id: Date.now().toString(), ...serviceForm };
-        updateBookingConfig({ services: [...bookingConfig.services, newService] });
+        setBookingConfig(prev => ({ ...prev, services: [...prev.services, newService] }));
         setServiceForm({ name: '', duration: 30, location: 'in-person' });
         setShowServiceForm(false);
     };
 
     const handleSaveAvailability = () => {
-        updateBookingConfig({
+        setBookingConfig(prev => ({
+            ...prev,
             availability: { daysOfWeek: selectedDays, timeSlots: selectedTimes }
-        });
+        }));
         setShowSettings(false);
     };
 
@@ -341,10 +340,10 @@ const Bookings = () => {
                                             `}
                                             >
                                                 <div className={`text-sm font-medium mb-1 ${dayObj.type === 'current' &&
-                                                        dayObj.day === new Date().getDate() &&
-                                                        currentDate.getMonth() === new Date().getMonth()
-                                                        ? 'bg-indigo-600 text-white w-7 h-7 flex items-center justify-center rounded-full shadow-md shadow-indigo-200'
-                                                        : ''
+                                                    dayObj.day === new Date().getDate() &&
+                                                    currentDate.getMonth() === new Date().getMonth()
+                                                    ? 'bg-indigo-600 text-white w-7 h-7 flex items-center justify-center rounded-full shadow-md shadow-indigo-200'
+                                                    : ''
                                                     }`}>
                                                     {dayObj.day}
                                                 </div>

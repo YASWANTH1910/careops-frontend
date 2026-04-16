@@ -1,166 +1,122 @@
 import { createContext, useState, useContext, useEffect } from 'react';
 import alertService from '../services/alert.service';
-import authService from '../services/auth.service';
+import { useAuth } from './AuthContext';
 
 const CareOpsContext = createContext(undefined);
 
 export const CareOpsProvider = ({ children }) => {
-    // Global Business/User State
+    // Derive auth state from AuthContext — single source of truth
+    const { user, loading: authLoading } = useAuth();
+
+    // Business display state (mirrors user.business from AuthContext)
     const [business, setBusiness] = useState(null);
-    const [loading, setLoading] = useState(true);
 
-    // Auth & Workspace State
-    const [onboardingStep, setOnboardingStep] = useState(1);
+    // Workspace / Integrations
     const [workspaceStatus, setWorkspaceStatus] = useState('inactive');
-
-    // Integration Status
     const [integrations, setIntegrations] = useState({
         email: { connected: false, status: 'disconnected' },
         sms: { connected: false, status: 'disconnected' }
     });
 
-    // Global Config
+    // Booking config
     const [bookingConfig, setBookingConfig] = useState({
         services: [],
         availability: { days: [], times: [] },
         location: { type: 'in-person', address: '' }
     });
 
-    // Alerts State
+    // Alerts
     const [alerts, setAlerts] = useState([]);
 
-    // Initialize
+    // ── Sync with AuthContext user ────────────────────────────────────────────
     useEffect(() => {
-        const init = async () => {
-            const user = authService.getCurrentUser();
-            if (user) {
-                setBusiness({
-                    name: user.name || 'My Business',
-                    email: user.email,
-                    role: user.role,
-                    id: user.id
-                });
-                setWorkspaceStatus('active');
+        if (authLoading) return;
 
-                // Set integrations as connected if token exists (mock logic for now)
-                setIntegrations(prev => ({
-                    email: { ...prev.email, connected: true, status: 'connected' },
-                    sms: { ...prev.sms, connected: true, status: 'connected' }
-                }));
-
-                // Fetch initial alerts
-                fetchAlerts();
-            } else {
-                // Check if we have workspace setup in local storage even if not fully logged in (for demo)
-                const storedUserStr = localStorage.getItem('careops_user');
-                if (storedUserStr) {
-                    try {
-                        const storedUser = JSON.parse(storedUserStr);
-                        setBusiness({
-                            name: storedUser.name || 'My Business',
-                            email: storedUser.email,
-                            role: storedUser.role,
-                            id: storedUser.id
-                        });
-                        setWorkspaceStatus('active');
-                        fetchAlerts();
-                    } catch (e) {
-                        console.error("Error parsing stored user", e);
-                    }
-                }
-            }
-            setLoading(false);
-        };
-        init();
-    }, []);
+        if (user) {
+            setBusiness({
+                id: user.id,
+                name: user.business?.name || 'My Business',
+                email: user.email,
+                role: user.role,
+                business_id: user.business_id,
+                is_onboarded: user.business?.is_onboarded ?? false,
+            });
+            setWorkspaceStatus('active');
+            setIntegrations(prev => ({
+                email: { ...prev.email, connected: true, status: 'connected' },
+                sms: { ...prev.sms, connected: true, status: 'connected' }
+            }));
+            // Non-blocking alert fetch
+            fetchAlerts();
+        } else {
+            // User logged out — reset all state
+            setBusiness(null);
+            setWorkspaceStatus('inactive');
+            setAlerts([]);
+        }
+    }, [user, authLoading]);
 
     // Alert Methods
     const fetchAlerts = async () => {
         try {
             const data = await alertService.getAlerts();
             setAlerts(data);
-        } catch (error) {
-            console.error("Failed to fetch alerts:", error);
+        } catch {
+            // Silently fail — alerts are non-critical
         }
     };
 
-    const markAlertAsRead = async (id) => {
-        try {
-            // Optimistic update
-            setAlerts(prev => prev.map(a => a.id === id ? { ...a, read: true } : a));
-            if (id) await alertService.markAsRead(id);
-        } catch (error) {
-            console.error("Failed to mark alert as read:", error);
-        }
+    const markAlertAsRead = (id) => {
+        setAlerts(prev => prev.map(a => a.id === id ? { ...a, read: true } : a));
     };
 
-    // Workspace Methods
-    const updateOnboardingStep = (step) => setOnboardingStep(step);
+    // Integration Methods
+    const connectIntegration = (type) => setIntegrations(prev => ({
+        ...prev, [type]: { connected: true, status: 'connected' }
+    }));
 
-    const activateWorkspace = () => setWorkspaceStatus('active');
+    const disconnectIntegration = (type) => setIntegrations(prev => ({
+        ...prev, [type]: { connected: false, status: 'disconnected' }
+    }));
 
-    const connectIntegration = (type) => {
-        setIntegrations(prev => ({
-            ...prev,
-            [type]: { ...prev[type], connected: true, status: 'connected' }
-        }));
-    };
-
-    const disconnectIntegration = (type) => {
-        setIntegrations(prev => ({
-            ...prev,
-            [type]: { ...prev[type], connected: false, status: 'disconnected' }
-        }));
-    };
-
-    const canActivateWorkspace = () => {
-        return (integrations.email.connected || integrations.sms.connected) &&
-            bookingConfig.services.length > 0 &&
-            bookingConfig.availability.daysOfWeek.length > 0;
-    };
+    const canActivateWorkspace = () => integrations.email.connected || integrations.sms.connected;
 
     const getActivationChecklist = () => ({
         hasChannel: integrations.email.connected || integrations.sms.connected,
         hasBookingType: bookingConfig.services.length > 0,
-        hasAvailability: bookingConfig.availability.daysOfWeek.length > 0
+        hasAvailability: bookingConfig.availability.days?.length > 0
     });
 
     return (
-        <CareOpsContext.Provider
-            value={{
-                business,
-                setBusiness,
-                // Auth & Workspace
-                onboardingStep,
-                updateOnboardingStep,
-                workspaceStatus,
-                activateWorkspace,
-                // Integrations
-                integrations,
-                connectIntegration,
-                disconnectIntegration,
-                canActivateWorkspace,
-                getActivationChecklist,
-                // Config
-                bookingConfig,
-                setBookingConfig, // exposed for Settings page
-                // Alerts
-                alerts,
-                fetchAlerts,
-                markAlertAsRead,
-                // Global Loading
-                loading
-            }}
-        >
+        <CareOpsContext.Provider value={{
+            business,
+            setBusiness,
+            // Workspace
+            workspaceStatus,
+            activateWorkspace: () => setWorkspaceStatus('active'),
+            // Integrations
+            integrations,
+            connectIntegration,
+            disconnectIntegration,
+            canActivateWorkspace,
+            getActivationChecklist,
+            // Booking Config
+            bookingConfig,
+            setBookingConfig,
+            // Alerts
+            alerts,
+            fetchAlerts,
+            markAlertAsRead,
+            // Loading (combines auth loading)
+            loading: authLoading,
+        }}>
             {children}
         </CareOpsContext.Provider>
     );
 };
 
 export const useCareOps = () => {
-    const context = useContext(CareOpsContext);
-    if (context === undefined) {
-        throw new Error('useCareOps must be used within a CareOpsProvider');
-    }
-    return context;
+    const ctx = useContext(CareOpsContext);
+    if (ctx === undefined) throw new Error('useCareOps must be used within CareOpsProvider');
+    return ctx;
 };

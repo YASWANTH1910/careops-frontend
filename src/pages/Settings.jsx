@@ -53,7 +53,7 @@ const Settings = () => {
                     </div>
                 </SettingsSection>
 
-                {/* Notifications - Open to Staff */}
+                {/* Notifications */}
                 <SettingsSection
                     title="Notifications"
                     icon={<Bell className="w-5 h-5" />}
@@ -107,7 +107,7 @@ const SettingsSection = ({ title, icon, children, ownerOnly }) => (
             {ownerOnly && (
                 <div className="flex items-center space-x-1 px-3 py-1 bg-amber-100 text-amber-700 text-xs font-bold rounded-full uppercase tracking-wider border border-amber-200">
                     <Shield className="w-3 h-3" />
-                    <span>Owner Only</span>
+                    <span>Admin Only</span>
                 </div>
             )}
         </div>

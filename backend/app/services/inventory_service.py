@@ -17,29 +17,32 @@ class InventoryService:
     def __init__(self, db: Session):
         self.db = db
     
-    def create_inventory(self, inventory_data: InventoryCreate) -> Inventory:
-        """Create a new inventory item."""
-        log_info(f"[SERVICE] Creating inventory item: {inventory_data.item_name}")
-        
-        inventory = Inventory(**inventory_data.model_dump())
+    def create_inventory(self, inventory_data: InventoryCreate, business_id: int) -> Inventory:
+        """Create a new inventory item scoped to business_id."""
+        log_info(f"[SERVICE] Creating inventory item: {inventory_data.item_name} for business {business_id}")
+
+        inventory = Inventory(**inventory_data.model_dump(), business_id=business_id)
         self.db.add(inventory)
         self.db.commit()
         self.db.refresh(inventory)
-        
+
         # Check if low stock alert needed
         self._check_and_create_alert(inventory)
-        
+
         return inventory
     
-    def update_inventory(self, inventory_id: int, inventory_data: InventoryUpdate) -> Inventory:
+    def update_inventory(self, inventory_id: int, inventory_data: InventoryUpdate, business_id: int) -> Inventory:
         """
-        Update inventory item.
-        
+        Update inventory item — scoped to business_id for tenant isolation.
+
         EVENT TRIGGER: Create alert if quantity drops below threshold
         """
-        log_info(f"[SERVICE] Updating inventory {inventory_id}")
-        
-        inventory = self.db.query(Inventory).filter(Inventory.id == inventory_id).first()
+        log_info(f"[SERVICE] Updating inventory {inventory_id} for business {business_id}")
+
+        inventory = self.db.query(Inventory).filter(
+            Inventory.id == inventory_id,
+            Inventory.business_id == business_id,
+        ).first()
         if not inventory:
             raise ValueError(f"Inventory {inventory_id} not found")
         
@@ -62,19 +65,26 @@ class InventoryService:
         log_info(f"[SERVICE] Inventory updated: {inventory.id}")
         return inventory
     
-    def get_inventory(self, inventory_id: int) -> Inventory:
-        """Get inventory by ID."""
-        return self.db.query(Inventory).filter(Inventory.id == inventory_id).first()
-    
-    def get_all_inventory(self, skip: int = 0, limit: int = 100) -> list[Inventory]:
-        """Get all inventory items with pagination."""
-        return self.db.query(Inventory).offset(skip).limit(limit).all()
-    
-    def get_low_stock_items(self) -> list[Inventory]:
-        """Get all items with low stock."""
+    def get_inventory(self, inventory_id: int, business_id: int) -> Inventory:
+        """Get inventory by ID scoped to business."""
         return self.db.query(Inventory).filter(
-            Inventory.quantity < Inventory.threshold
-        ).all()
+            Inventory.id == inventory_id,
+            Inventory.business_id == business_id,
+        ).first()
+
+    def get_all_inventory(self, skip: int = 0, limit: int = 100, business_id: int = None) -> list[Inventory]:
+        """Get all inventory items with pagination, scoped to business."""
+        query = self.db.query(Inventory)
+        if business_id is not None:
+            query = query.filter(Inventory.business_id == business_id)
+        return query.offset(skip).limit(limit).all()
+
+    def get_low_stock_items(self, business_id: int = None) -> list[Inventory]:
+        """Get all low-stock items scoped to business."""
+        query = self.db.query(Inventory).filter(Inventory.quantity < Inventory.threshold)
+        if business_id is not None:
+            query = query.filter(Inventory.business_id == business_id)
+        return query.all()
     
     def _check_and_create_alert(self, inventory: Inventory):
         """
@@ -100,17 +110,18 @@ class InventoryService:
             log_info(f"[SERVICE] Active alert already exists for {inventory.item_name}, skipping")
             return
         
-        # Create new alert
+        # Create new alert — scoped to same business as inventory item
         alert = Alert(
+            business_id=inventory.business_id,
             type=AlertType.INVENTORY,
             severity=AlertSeverity.WARNING if inventory.quantity > 0 else AlertSeverity.CRITICAL,
             message=f"Low stock: {inventory.item_name}",
             details=f"Current quantity: {inventory.quantity}, Threshold: {inventory.threshold}",
             reference_type="inventory",
-            reference_id=inventory.id
+            reference_id=inventory.id,
         )
-        
+
         self.db.add(alert)
         self.db.commit()
-        
+
         log_info(f"[SERVICE] Low stock alert created for {inventory.item_name}")

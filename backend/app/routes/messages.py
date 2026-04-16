@@ -4,8 +4,8 @@ from typing import List
 from app.core.database import get_db
 from app.dependencies.auth_dependency import get_current_user
 from app.models.user import User
-from app.models.message import Message
 from app.schemas.message_schema import MessageCreate, MessageResponse
+from app.services.message_service import MessageService
 
 router = APIRouter(prefix="/messages", tags=["Messages"])
 
@@ -17,10 +17,8 @@ def create_message(
     current_user: User = Depends(get_current_user)
 ):
     """Create a new message."""
-    message = Message(**message_data.model_dump())
-    db.add(message)
-    db.commit()
-    db.refresh(message)
+    service = MessageService(db)
+    message = service.create_message(message_data, business_id=current_user.business_id)
     
     return MessageResponse.model_validate(message)
 
@@ -34,9 +32,13 @@ def get_messages_by_contact(
     current_user: User = Depends(get_current_user)
 ):
     """Get all messages for a specific contact."""
-    messages = db.query(Message).filter(
-        Message.contact_id == contact_id
-    ).order_by(Message.created_at.desc()).offset(skip).limit(limit).all()
+    service = MessageService(db)
+    messages = service.get_messages_by_contact(
+        contact_id=contact_id,
+        business_id=current_user.business_id,
+        skip=skip,
+        limit=limit
+    )
     
     return [MessageResponse.model_validate(m) for m in messages]
 
@@ -48,9 +50,12 @@ def get_all_messages(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Get all messages with pagination."""
-    messages = db.query(Message).order_by(
-        Message.created_at.desc()
-    ).offset(skip).limit(limit).all()
+    """Get all messages for the business with pagination."""
+    service = MessageService(db)
+    messages = service.get_messages_for_business(
+        business_id=current_user.business_id,
+        skip=skip,
+        limit=limit
+    )
     
     return [MessageResponse.model_validate(m) for m in messages]

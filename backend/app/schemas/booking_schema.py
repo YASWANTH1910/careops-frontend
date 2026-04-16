@@ -8,7 +8,7 @@ from app.models.booking import BookingStatus, FormStatus
 class BookingCreate(BaseModel):
     """Schema for creating a new booking."""
     contact_id: int
-    staff_id: Optional[int] = None
+    assigned_user_id: Optional[int] = None
     start_time: datetime
     end_time: datetime
     service_type: Optional[str] = None
@@ -17,7 +17,7 @@ class BookingCreate(BaseModel):
 
 class BookingUpdate(BaseModel):
     """Schema for updating booking details."""
-    staff_id: Optional[int] = None
+    assigned_user_id: Optional[int] = None
     status: Optional[BookingStatus] = None
     form_status: Optional[FormStatus] = None
     start_time: Optional[datetime] = None
@@ -31,7 +31,7 @@ class BookingResponse(BaseModel):
     """Schema for booking response."""
     id: int
     contact_id: int
-    staff_id: Optional[int]
+    assigned_user_id: Optional[int]
     status: BookingStatus
     form_status: FormStatus
     start_time: datetime

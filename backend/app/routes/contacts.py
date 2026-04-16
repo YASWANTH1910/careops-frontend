@@ -4,10 +4,9 @@ from typing import List
 from app.core.database import get_db
 from app.dependencies.auth_dependency import get_current_user, require_admin
 from app.models.user import User
-from app.models.contact import Contact
 from app.schemas.contact_schema import ContactCreate, ContactUpdate, ContactResponse
+from app.services.contact_service import ContactService
 from app.services.automation_service import AutomationService
-from app.core.logger import log_info
 
 router = APIRouter(prefix="/contacts", tags=["Contacts"])
 
@@ -23,12 +22,8 @@ def create_contact(
     
     EVENT TRIGGER: Sends welcome message via automation.
     """
-    log_info(f"[API] Creating contact: {contact_data.name}")
-    
-    contact = Contact(**contact_data.model_dump())
-    db.add(contact)
-    db.commit()
-    db.refresh(contact)
+    service = ContactService(db)
+    contact = service.create_contact(contact_data, business_id=current_user.business_id)
     
     # EXPLICIT EVENT TRIGGER
     automation = AutomationService(db)
@@ -45,7 +40,8 @@ def get_contacts(
     current_user: User = Depends(get_current_user)
 ):
     """Get all contacts with pagination."""
-    contacts = db.query(Contact).offset(skip).limit(limit).all()
+    service = ContactService(db)
+    contacts = service.get_contacts(business_id=current_user.business_id, skip=skip, limit=limit)
     return [ContactResponse.model_validate(c) for c in contacts]
 
 
@@ -56,7 +52,8 @@ def get_contact(
     current_user: User = Depends(get_current_user)
 ):
     """Get contact by ID."""
-    contact = db.query(Contact).filter(Contact.id == contact_id).first()
+    service = ContactService(db)
+    contact = service.get_contact(contact_id, business_id=current_user.business_id)
     if not contact:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -73,21 +70,15 @@ def update_contact(
     current_user: User = Depends(get_current_user)
 ):
     """Update contact details."""
-    contact = db.query(Contact).filter(Contact.id == contact_id).first()
-    if not contact:
+    service = ContactService(db)
+    try:
+        contact = service.update_contact(contact_id, contact_data, business_id=current_user.business_id)
+        return ContactResponse.model_validate(contact)
+    except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Contact {contact_id} not found"
+            detail=str(e)
         )
-    
-    update_data = contact_data.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(contact, field, value)
-    
-    db.commit()
-    db.refresh(contact)
-    
-    return ContactResponse.model_validate(contact)
 
 
 @router.delete("/{contact_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -97,7 +88,10 @@ def delete_contact(
     current_user: User = Depends(require_admin)  # Admin only
 ):
     """Delete contact (admin only)."""
-    contact = db.query(Contact).filter(Contact.id == contact_id).first()
+    contact = db.query(Contact).filter(
+        Contact.id == contact_id,
+        Contact.business_id == current_user.business_id,
+    ).first()
     if not contact:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

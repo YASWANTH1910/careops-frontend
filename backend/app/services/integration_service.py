@@ -25,7 +25,7 @@ class IntegrationService:
         subject: str,
         content: str,
         contact_id: int,
-        staff_id: Optional[int] = None
+        assigned_user_id: Optional[int] = None
     ) -> bool:
         """
         Send email via integration (SendGrid/SMTP).
@@ -35,7 +35,7 @@ class IntegrationService:
         """
         message = Message(
             contact_id=contact_id,
-            staff_id=staff_id,
+            assigned_user_id=assigned_user_id,
             channel=MessageChannel.EMAIL,
             direction=MessageDirection.OUTGOING,
             status=MessageStatus.PENDING,
@@ -83,7 +83,7 @@ class IntegrationService:
         to_phone: str,
         content: str,
         contact_id: int,
-        staff_id: Optional[int] = None
+        assigned_user_id: Optional[int] = None
     ) -> bool:
         """
         Send SMS via integration (Twilio).
@@ -93,7 +93,7 @@ class IntegrationService:
         """
         message = Message(
             contact_id=contact_id,
-            staff_id=staff_id,
+            assigned_user_id=assigned_user_id,
             channel=MessageChannel.SMS,
             direction=MessageDirection.OUTGOING,
             status=MessageStatus.PENDING,

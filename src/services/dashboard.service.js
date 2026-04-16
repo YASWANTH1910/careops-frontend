@@ -2,12 +2,13 @@ import api from './api';
 
 const dashboardService = {
     /**
-     * Get dashboard metrics
+     * Fetch dashboard metrics from the backend.
+     * Returns bookings, contacts, inventory, alerts, and messages stats.
      */
     async getMetrics() {
-        const response = await api.get('/dashboard');
-        return response.data;
-    },
+        const { data } = await api.get('/dashboard');
+        return data;
+    }
 };
 
 export default dashboardService;

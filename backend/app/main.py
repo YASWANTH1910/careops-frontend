@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from app.core.config import settings
 from app.core.logger import log_info, log_error
-from app.routes import auth, contacts, bookings, inventory, alerts, messages, dashboard
+from app.routes import auth, contacts, bookings, inventory, alerts, messages, dashboard, conversations, leads, forms, business
 
 # Create FastAPI application
 app = FastAPI(
@@ -29,13 +29,21 @@ app.add_middleware(
 async def global_exception_handler(request: Request, exc: Exception):
     """
     Global exception handler for unhandled errors.
-    
-    Returns structured JSON response and logs the error.
+
+    Includes CORS headers so that 500 responses are visible to the browser
+    (without these, the browser sees a CORS error instead of the real 500).
     """
     log_error(f"Unhandled exception: {str(exc)}", exc_info=True)
-    
+
+    origin = request.headers.get("origin", "")
+    headers = {}
+    if origin in settings.cors_origins:
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        headers=headers,
         content={
             "success": False,
             "message": "Internal server error",
@@ -43,7 +51,6 @@ async def global_exception_handler(request: Request, exc: Exception):
             "detail": str(exc) if not settings.is_production else "An error occurred"
         }
     )
-
 
 # Health Check Endpoint
 @app.get("/health", tags=["Health"])
@@ -89,10 +96,10 @@ app.include_router(bookings.router)
 app.include_router(inventory.router)
 app.include_router(alerts.router)
 app.include_router(messages.router)
-
-from app.routes import conversations
 app.include_router(conversations.router)
-
+app.include_router(leads.router)
+app.include_router(forms.router)
+app.include_router(business.router)
 
 # Root Endpoint
 @app.get("/", tags=["Root"])

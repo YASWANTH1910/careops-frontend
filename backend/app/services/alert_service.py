@@ -42,32 +42,39 @@ class AlertService:
         
         return alert
     
-    def get_alert(self, alert_id: int) -> Alert:
-        """Get alert by ID."""
-        return self.db.query(Alert).filter(Alert.id == alert_id).first()
-    
+    def get_alert(self, alert_id: int, business_id: int = None) -> Alert:
+        """Get alert by ID, optionally scoped to business."""
+        query = self.db.query(Alert).filter(Alert.id == alert_id)
+        if business_id is not None:
+            query = query.filter(Alert.business_id == business_id)
+        return query.first()
+
     def get_alerts(
         self,
+        business_id: int,
         skip: int = 0,
         limit: int = 100,
         include_dismissed: bool = False,
         alert_type: AlertType = None,
-        severity: AlertSeverity = None
+        severity: AlertSeverity = None,
     ) -> list[Alert]:
-        """Get alerts with pagination and filters."""
-        query = self.db.query(Alert)
-        
+        """Get alerts for a specific business with pagination and filters."""
+        query = self.db.query(Alert).filter(Alert.business_id == business_id)
+
         if not include_dismissed:
             query = query.filter(Alert.is_dismissed == False)
-        
+
         if alert_type:
             query = query.filter(Alert.type == alert_type)
-        
+
         if severity:
             query = query.filter(Alert.severity == severity)
-        
+
         return query.order_by(Alert.created_at.desc()).offset(skip).limit(limit).all()
-    
-    def get_active_alert_count(self) -> int:
-        """Get count of active (non-dismissed) alerts."""
-        return self.db.query(Alert).filter(Alert.is_dismissed == False).count()
+
+    def get_active_alert_count(self, business_id: int) -> int:
+        """Get count of active (non-dismissed) alerts for a business."""
+        return self.db.query(Alert).filter(
+            Alert.business_id == business_id,
+            Alert.is_dismissed == False,
+        ).count()

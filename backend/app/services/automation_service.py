@@ -144,15 +144,16 @@ class AutomationService:
         """
         Check if automation should stop for a contact.
         
-        RULE: Automation stops when staff replies to the contact.
+        RULE: Automation stops when an admin replies to the contact.
         """
         from app.models.message import Message, MessageDirection
         
-        # Check if staff has sent any message to this contact
-        staff_message = self.db.query(Message).filter(
+        # Check if an admin has sent any message to this contact
+        admin_message = self.db.query(Message).filter(
             Message.contact_id == contact_id,
             Message.direction == MessageDirection.OUTGOING,
-            Message.staff_id.isnot(None)
+            Message.assigned_user_id.isnot(None)
         ).first()
         
-        return staff_message is not None
+        return admin_message is not None
+

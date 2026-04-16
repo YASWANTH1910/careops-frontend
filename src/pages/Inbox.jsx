@@ -76,7 +76,7 @@ const Inbox = () => {
                             {
                                 id: Date.now().toString(), // temporary ID
                                 content: replyText,
-                                sender: 'staff',
+                                sender: 'admin',
                                 timestamp: new Date().toISOString(),
                                 channel: selectedChannel
                             }
@@ -231,7 +231,7 @@ const Inbox = () => {
                                     </div>
                                     <div className="flex justify-between items-end">
                                         <p className={`text-sm line-clamp-1 ${conv.unreadCount > 0 ? 'text-slate-700 font-medium' : 'text-slate-500'}`}>
-                                            {lastMsg?.sender === 'staff' && 'You: '}
+                                            {lastMsg?.sender === 'admin' && 'You: '}
                                             {lastMsg?.content || 'No messages yet'}
                                         </p>
                                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide ml-2 ${getStatusColor(conv.status)}`}>
@@ -310,7 +310,7 @@ const Inbox = () => {
                             </div>
 
                             {selectedConversation.messages.map((msg, index) => {
-                                const isMe = msg.sender === 'staff';
+                                const isMe = msg.sender === 'admin';
                                 const isSystem = msg.sender === 'system' || msg.sender === 'automation';
 
                                 if (isSystem) {

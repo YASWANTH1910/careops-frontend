@@ -6,7 +6,7 @@
 
 // Check if token exists
 export const debugToken = () => {
-    const token = localStorage.getItem('careops_token');
+    const token = localStorage.getItem('access_token');
     console.log('=== TOKEN DEBUG ===');
     console.log('Token exists:', !!token);
     console.log('Token length:', token?.length || 0);
@@ -27,7 +27,7 @@ export const debugUser = () => {
 
 // Test API call manually
 export const testDashboardAPI = async () => {
-    const token = localStorage.getItem('careops_token');
+    const token = localStorage.getItem('access_token');
 
     console.log('=== API TEST ===');
     console.log('Token:', token ? 'EXISTS' : 'MISSING');

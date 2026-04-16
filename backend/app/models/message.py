@@ -29,15 +29,15 @@ class MessageStatus(str, enum.Enum):
 class Message(Base):
     """
     Message model for communication tracking.
-    
-    Tracks all messages sent/received through various channels.
-    Integration failures are logged but don't break the flow.
+
+    Scoped to a single business via business_id (multi-tenant isolation).
     """
     __tablename__ = "messages"
-    
+
     id = Column(Integer, primary_key=True, index=True)
+    business_id = Column(Integer, ForeignKey("businesses.id", ondelete="CASCADE"), nullable=False, index=True)
     contact_id = Column(Integer, ForeignKey("contacts.id", ondelete="CASCADE"), nullable=False, index=True)
-    staff_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    assigned_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     channel = Column(SQLEnum(MessageChannel), nullable=False, index=True)
     direction = Column(SQLEnum(MessageDirection), nullable=False, index=True)
     status = Column(SQLEnum(MessageStatus), nullable=False, default=MessageStatus.PENDING, index=True)
@@ -46,10 +46,11 @@ class Message(Base):
     error_message = Column(String(1000), nullable=True)  # If delivery failed
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
     sent_at = Column(DateTime, nullable=True)
-    
+
     # Relationships
+    business = relationship("Business", back_populates="messages")
     contact = relationship("Contact", back_populates="messages")
-    staff = relationship("User", back_populates="messages_sent", foreign_keys=[staff_id])
-    
+    assigned_user = relationship("User", back_populates="messages_sent", foreign_keys=[assigned_user_id])
+
     def __repr__(self):
-        return f"<Message(id={self.id}, contact_id={self.contact_id}, channel={self.channel}, direction={self.direction}, status={self.status})>"
+        return f"<Message(id={self.id}, contact_id={self.contact_id}, channel={self.channel}, business_id={self.business_id})>"

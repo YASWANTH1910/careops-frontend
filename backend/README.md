@@ -186,7 +186,7 @@ self.automation.handle_booking_created(booking)
 self._check_and_create_alert(inventory)
 ```
 
-### 4. Staff Reply → Automation Stops
+### 4. Admin Reply → Automation Stops
 ```python
 # Checked in automation_service
 if self.should_stop_automation(contact_id):
@@ -200,7 +200,7 @@ if self.should_stop_automation(contact_id):
 - Can delete contacts
 - Can modify system settings
 
-### Staff
+### Admin
 - Can manage bookings
 - Can reply to messages
 - Can view inventory

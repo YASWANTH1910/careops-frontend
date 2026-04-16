@@ -11,7 +11,7 @@
  */
 
 export const setToken = (token) => {
-    localStorage.setItem('careops_token', token);
+    localStorage.setItem('access_token', token);
     console.log('✅ Token saved! Refresh the page to use it.');
 };
 
@@ -21,13 +21,13 @@ export const setMockUser = (user = { id: 2, name: 'Test User', email: 'test@exam
 };
 
 export const clearAuth = () => {
-    localStorage.removeItem('careops_token');
+    localStorage.removeItem('access_token');
     localStorage.removeItem('careops_user');
     console.log('✅ Auth cleared!');
 };
 
 export const getToken = () => {
-    return localStorage.getItem('careops_token');
+    return localStorage.getItem('access_token');
 };
 
 export const getUser = () => {

@@ -8,7 +8,7 @@ from app.models.message import MessageChannel, MessageDirection, MessageStatus
 class MessageCreate(BaseModel):
     """Schema for creating a new message."""
     contact_id: int
-    staff_id: Optional[int] = None
+    assigned_user_id: Optional[int] = None
     channel: MessageChannel
     direction: MessageDirection
     content: str
@@ -20,7 +20,7 @@ class MessageResponse(BaseModel):
     """Schema for message response."""
     id: int
     contact_id: int
-    staff_id: Optional[int]
+    assigned_user_id: Optional[int]
     channel: MessageChannel
     direction: MessageDirection
     status: MessageStatus

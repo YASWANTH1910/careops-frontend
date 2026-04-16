@@ -1,4 +1,4 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
     LayoutDashboard,
     Inbox,
@@ -6,27 +6,37 @@ import {
     FileText,
     Users,
     Package,
-    UserCog,
     Plug,
     Settings,
     X,
-    Sparkles
+    Sparkles,
+    LogOut
 } from 'lucide-react';
+import { useCareOps } from '../../context/CareOpsContext';
+import { useAuth } from '../../context/AuthContext';
 
 const Sidebar = ({ isOpen, toggleSidebar }) => {
     const location = useLocation();
+    const navigate = useNavigate();
+    const { business } = useCareOps();
+    const { logout } = useAuth();
+    const isAdmin = business?.role === 'admin';
 
     const navigation = [
-        { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-        { name: 'Inbox', href: '/inbox', icon: Inbox },
-        { name: 'Bookings', href: '/bookings', icon: Calendar },
-        { name: 'Forms', href: '/forms', icon: FileText },
-        { name: 'Contacts', href: '/leads', icon: Users },
-        { name: 'Inventory', href: '/inventory', icon: Package },
-        { name: 'Staff', href: '/staff', icon: UserCog },
-        { name: 'Integrations', href: '/integrations', icon: Plug },
-        { name: 'Settings', href: '/settings', icon: Settings },
-    ];
+        { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, adminOnly: false },
+        { name: 'Inbox', href: '/inbox', icon: Inbox, adminOnly: false },
+        { name: 'Bookings', href: '/bookings', icon: Calendar, adminOnly: false },
+        { name: 'Forms', href: '/forms', icon: FileText, adminOnly: false },
+        { name: 'Contacts', href: '/leads', icon: Users, adminOnly: false },
+        { name: 'Inventory', href: '/inventory', icon: Package, adminOnly: true },
+        { name: 'Integrations', href: '/integrations', icon: Plug, adminOnly: true },
+        { name: 'Settings', href: '/settings', icon: Settings, adminOnly: true },
+    ].filter(item => !item.adminOnly || isAdmin);
+
+    const handleLogout = () => {
+        logout();
+        navigate('/');
+    };
 
     const isActive = (path) => location.pathname === path;
 
@@ -92,19 +102,21 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
                         })}
                     </nav>
 
-                    {/* User Profile / Footer */}
-                    <div className="p-3 border-t border-slate-100">
-                        <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-lg p-3">
-                            <p className="text-[10px] font-semibold text-indigo-600 uppercase tracking-wider mb-0.5">
-                                Need Help?
-                            </p>
-                            <p className="text-[10px] text-slate-600 mb-2 leading-tight">
-                                Check our documentation or contact support.
-                            </p>
-                            <button className="text-xs font-medium text-indigo-700 hover:text-indigo-800 hover:underline">
-                                Contact Support →
-                            </button>
-                        </div>
+                    {/* Footer: User info + Logout */}
+                    <div className="p-3 border-t border-slate-100 space-y-2">
+                        {business && (
+                            <div className="px-2 py-1">
+                                <p className="text-xs font-semibold text-slate-800 truncate">{business.name}</p>
+                                <p className="text-[10px] text-slate-400 capitalize">{business.role}</p>
+                            </div>
+                        )}
+                        <button
+                            onClick={handleLogout}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all group"
+                        >
+                            <LogOut className="w-4 h-4 group-hover:text-red-500" />
+                            Sign Out
+                        </button>
                     </div>
                 </div>
             </div>

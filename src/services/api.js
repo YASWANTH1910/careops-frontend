@@ -13,37 +13,43 @@ const api = axios.create({
     },
 });
 
-// Request interceptor - Add auth token to requests
+// ── Request Interceptor ──────────────────────────────────────────────────────
+// Automatically attach Bearer token to every outgoing request
 api.interceptors.request.use(
     (config) => {
-        const token = localStorage.getItem('careops_token');
+        const token = localStorage.getItem('access_token');
         if (token) {
+            config.headers = config.headers || {};
             config.headers.Authorization = `Bearer ${token}`;
         }
         return config;
     },
-    (error) => {
-        return Promise.reject(error);
-    }
+    (error) => Promise.reject(error)
 );
 
-// Response interceptor - Handle errors globally
+// ── Response Interceptor ─────────────────────────────────────────────────────
 api.interceptors.response.use(
-    (response) => {
-        return response;
-    },
+    (response) => response,
     (error) => {
-        // Handle 401 Unauthorized
-        if (error.response?.status === 401) {
-            localStorage.removeItem('careops_token');
+        const status = error.response?.status;
+
+        if (status === 401) {
+            // Token expired or invalid — clear session and redirect to login
+            localStorage.removeItem('access_token');
             localStorage.removeItem('careops_user');
-            // Could redirect to login here if we had a login page
-            console.error('Authentication failed - token may be expired');
+            console.warn('[Auth] Session expired — redirecting to /login');
+
+            // Notify context so it can reset state
+            window.dispatchEvent(new CustomEvent('careops:session-expired'));
+
+            if (!window.location.pathname.includes('/login')) {
+                window.location.href = '/login';
+            }
         }
 
-        // Handle network errors
+        // 403 Forbidden — permission denied, do NOT redirect (just let the page handle it)
         if (!error.response) {
-            console.error('Network error - backend may be offline');
+            console.error('[Network] Backend may be offline or unreachable');
         }
 
         return Promise.reject(error);

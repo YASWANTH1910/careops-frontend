@@ -16,7 +16,7 @@ const TokenSetup = () => {
         }
 
         // Save token to localStorage
-        localStorage.setItem('careops_token', token.trim());
+        localStorage.setItem('access_token', token.trim());
 
         // Set mock user
         localStorage.setItem('careops_user', JSON.stringify({
@@ -37,14 +37,14 @@ const TokenSetup = () => {
     };
 
     const handleClearAuth = () => {
-        localStorage.removeItem('careops_token');
+        localStorage.removeItem('access_token');
         localStorage.removeItem('careops_user');
         setToken('');
         setMessage('Auth data cleared');
         setIsSuccess(false);
     };
 
-    const currentToken = localStorage.getItem('careops_token');
+    const currentToken = localStorage.getItem('access_token');
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50 to-purple-50 flex items-center justify-center p-4">
@@ -105,8 +105,8 @@ const TokenSetup = () => {
                 {/* Message */}
                 {message && (
                     <div className={`mb-6 p-4 rounded-xl flex items-center space-x-2 ${isSuccess
-                            ? 'bg-green-50 border border-green-200 text-green-800'
-                            : 'bg-red-50 border border-red-200 text-red-800'
+                        ? 'bg-green-50 border border-green-200 text-green-800'
+                        : 'bg-red-50 border border-red-200 text-red-800'
                         }`}>
                         {isSuccess ? (
                             <CheckCircle className="w-5 h-5" />

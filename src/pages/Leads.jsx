@@ -35,9 +35,12 @@ const Leads = () => {
         name: '',
         email: '',
         phone: '',
-        service: '',
-        notes: ''
+        service_interest: '',
+        notes: '',
+        tags: ''
     });
+    const [converting, setConverting] = useState(false);
+    const [createError, setCreateError] = useState('');
 
     useEffect(() => {
         fetchLeads();
@@ -57,13 +60,15 @@ const Leads = () => {
 
     const handleCreateLead = async (e) => {
         e.preventDefault();
+        setCreateError('');
         try {
             const newLead = await contactService.createContact({ ...formData, status: 'New' });
             setLeads(prev => [newLead, ...prev]);
-            setFormData({ name: '', email: '', phone: '', service: '', notes: '' });
+            setFormData({ name: '', email: '', phone: '', service_interest: '', notes: '', tags: '' });
             setShowModal(false);
         } catch (error) {
             console.error('Failed to create lead:', error);
+            setCreateError(error?.response?.data?.detail || 'Failed to create lead. Please try again.');
         }
     };
 
@@ -77,9 +82,32 @@ const Leads = () => {
         }
     };
 
+    const handleConvertToBooking = async (lead) => {
+        setConverting(true);
+        try {
+            const now = new Date();
+            const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000);
+            await contactService.convertToBooking(lead.id, {
+                contact_id: lead.id,
+                start_time: now.toISOString(),
+                end_time: oneHourLater.toISOString(),
+                service_type: lead.service_interest || '',
+                notes: lead.notes || '',
+            });
+            // Update lead status locally
+            setLeads(prev => prev.map(l => l.id === lead.id ? { ...l, status: 'Booked' } : l));
+            setSelectedLead(prev => prev?.id === lead.id ? { ...prev, status: 'Booked' } : prev);
+            navigate('/bookings');
+        } catch (error) {
+            console.error('Failed to convert lead:', error);
+        } finally {
+            setConverting(false);
+        }
+    };
+
     const filteredLeads = leads.filter(l =>
         l.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        l.email.toLowerCase().includes(searchQuery.toLowerCase())
+        (l.email || '').toLowerCase().includes(searchQuery.toLowerCase())
     );
 
     const getStatusColor = (status) => {
@@ -205,10 +233,10 @@ const Leads = () => {
                                                 </span>
                                             </td>
                                             <td className="px-4 py-3 text-sm text-slate-600">
-                                                {lead.service}
+                                                {lead.service_interest || '—'}
                                             </td>
                                             <td className="px-4 py-3 text-sm text-slate-500 text-right">
-                                                {new Date(lead.createdAt).toLocaleDateString()}
+                                                {lead.created_at ? new Date(lead.created_at).toLocaleDateString() : '—'}
                                             </td>
                                         </tr>
                                     ))
@@ -299,7 +327,7 @@ const Leads = () => {
                                     <div className="relative">
                                         <div className="absolute -left-[21px] top-1 w-3 h-3 rounded-full bg-indigo-500 border-2 border-white ring-2 ring-indigo-100"></div>
                                         <p className="text-sm text-slate-900 font-medium">Lead Created</p>
-                                        <p className="text-xs text-slate-400">{new Date(selectedLead.createdAt).toLocaleString()}</p>
+                                        <p className="text-xs text-slate-400">{selectedLead.created_at ? new Date(selectedLead.created_at).toLocaleString() : '—'}</p>
                                     </div>
                                     {/* Mock activity */}
                                     <div className="relative">
@@ -314,12 +342,16 @@ const Leads = () => {
                         {/* Panel Footer */}
                         <div className="p-4 border-t border-slate-100 bg-slate-50">
                             {selectedLead.status !== 'Booked' ? (
-                                <button className="w-full py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition-all">
-                                    Convert to Booking
+                                <button
+                                    onClick={() => handleConvertToBooking(selectedLead)}
+                                    disabled={converting}
+                                    className="w-full py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition-all disabled:opacity-60"
+                                >
+                                    {converting ? 'Converting...' : 'Convert to Booking'}
                                 </button>
                             ) : (
                                 <button disabled className="w-full py-3 bg-slate-200 text-slate-500 rounded-xl font-bold cursor-not-allowed">
-                                    Already Booked
+                                    ✅ Already Booked
                                 </button>
                             )}
                         </div>
@@ -338,6 +370,11 @@ const Leads = () => {
                             </button>
                         </div>
                         <form onSubmit={handleCreateLead} className="p-6 space-y-4">
+                            {createError && (
+                                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 font-medium">
+                                    ⚠️ {createError}
+                                </div>
+                            )}
                             <div className="space-y-4">
                                 <input
                                     placeholder="Full Name"
@@ -363,9 +400,22 @@ const Leads = () => {
                                 />
                                 <input
                                     placeholder="Service Interest"
-                                    value={formData.service}
-                                    onChange={e => setFormData({ ...formData, service: e.target.value })}
+                                    value={formData.service_interest}
+                                    onChange={e => setFormData({ ...formData, service_interest: e.target.value })}
                                     className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 transition-all outline-none"
+                                />
+                                <input
+                                    placeholder="Tags (comma-separated)"
+                                    value={formData.tags}
+                                    onChange={e => setFormData({ ...formData, tags: e.target.value })}
+                                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 transition-all outline-none"
+                                />
+                                <textarea
+                                    placeholder="Notes (optional)"
+                                    value={formData.notes}
+                                    rows={3}
+                                    onChange={e => setFormData({ ...formData, notes: e.target.value })}
+                                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-indigo-500 transition-all outline-none resize-none"
                                 />
                             </div>
                             <button type="submit" className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold rounded-xl shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all mt-6">
