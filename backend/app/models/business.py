@@ -34,6 +34,7 @@ class Business(Base):
     alerts = relationship("Alert", back_populates="business", cascade="all, delete-orphan")
     forms = relationship("Form", back_populates="business", cascade="all, delete-orphan")
     form_submissions = relationship("FormSubmission", back_populates="business", cascade="all, delete-orphan")
+    services = relationship("Service", back_populates="business", cascade="all, delete-orphan")
 
     def __repr__(self):
         return f"<Business(id={self.id}, name={self.name}, plan={self.plan})>"

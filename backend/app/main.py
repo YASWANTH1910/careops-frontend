@@ -6,7 +6,7 @@ from app.core.config import settings
 from app.core.logger import log_info, log_error
 from app.core.database import SessionLocal
 from app.services.automation_service import AutomationService
-from app.routes import auth, contacts, bookings, inventory, alerts, messages, dashboard, conversations, leads, forms, business
+from app.routes import auth, contacts, bookings, inventory, alerts, messages, dashboard, conversations, leads, forms, business, services
 
 # Create FastAPI application
 app = FastAPI(
@@ -164,6 +164,7 @@ app.include_router(messages.router)
 app.include_router(conversations.router)
 app.include_router(leads.router)
 app.include_router(forms.router)
+app.include_router(services.router)
 app.include_router(business.router)
 
 # Root Endpoint

@@ -8,6 +8,7 @@ from app.models.inventory import Inventory
 from app.models.alert import Alert, AlertType, AlertSeverity
 from app.models.message import Message, MessageChannel, MessageDirection, MessageStatus
 from app.models.form import Form, FormSubmission, FormStatus as FormTemplateStatus
+from app.models.service import Service
 
 __all__ = [
     "Business",
@@ -29,4 +30,5 @@ __all__ = [
     "Form",
     "FormSubmission",
     "FormTemplateStatus",
+    "Service",
 ]
