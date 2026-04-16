@@ -42,6 +42,13 @@ const inventoryService = {
         const response = await api.patch(`/inventory/${id}`, itemData);
         return response.data;
     },
+
+    /**
+     * Delete inventory item
+     */
+    async deleteItem(id) {
+        await api.delete(`/inventory/${id}`);
+    },
 };
 
 export default inventoryService;

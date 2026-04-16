@@ -96,14 +96,11 @@ const Inventory = () => {
     const handleDelete = async (id) => {
         if (window.confirm('Are you sure you want to delete this resource?')) {
             try {
-                // Assuming service has delete method, if not we skip
-                // await inventoryService.deleteItem(id); 
-                // Since `inventory.service.js` shown earlier didn't explicitely have delete, 
-                // we'll optimistically update or assume implementation.
-                // For now, let's filter local state
+                await inventoryService.deleteItem(id);
                 setResources(prev => prev.filter(r => r.id !== id));
             } catch (error) {
                 console.error("Failed to delete item", error);
+                alert(`Error: ${error?.response?.data?.detail || 'Failed to delete item'}`);
             }
         }
     };

@@ -52,6 +52,13 @@ const bookingService = {
         const response = await api.post(`/bookings/${id}/send-form-reminder`);
         return response.data;
     },
+
+    /**
+     * Delete booking
+     */
+    async deleteBooking(id) {
+        await api.delete(`/bookings/${id}`);
+    },
 };
 
 export default bookingService;

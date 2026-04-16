@@ -1,8 +1,11 @@
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+import asyncio
 from app.core.config import settings
 from app.core.logger import log_info, log_error
+from app.core.database import SessionLocal
+from app.services.automation_service import AutomationService
 from app.routes import auth, contacts, bookings, inventory, alerts, messages, dashboard, conversations, leads, forms, business
 
 # Create FastAPI application
@@ -70,6 +73,8 @@ async def startup_event():
     
     Initialize database tables in development.
     In production, use Alembic migrations instead.
+    
+    EVENT TRIGGER: Start background automation worker.
     """
     log_info(f"[STARTUP] Starting CareOps API in {settings.ENVIRONMENT} mode")
     
@@ -78,7 +83,67 @@ async def startup_event():
         from app.core.database import init_db
         init_db()
     
+    # Start background automation worker
+    log_info("[STARTUP] Starting background automation worker")
+    asyncio.create_task(automation_worker())
+    
     log_info("[STARTUP] Application started successfully")
+
+
+async def automation_worker():
+    """
+    Background task worker for running automations periodically.
+    
+    TASKS:
+    - Send pending booking reminders
+    - Check low inventory alerts
+    - Close inactive conversations
+    - Process pending form submissions
+    
+    Runs every 3600 seconds (1 hour).
+    """
+    log_info("[AUTOMATION_WORKER] Background worker started")
+    
+    await asyncio.sleep(5)  # Wait 5 seconds before first run
+    
+    while True:
+        try:
+            db_session = SessionLocal()
+            try:
+                automation_service = AutomationService(db_session)
+                
+                # Run all automation methods
+                log_info("[AUTOMATION_WORKER] Running automation checks...")
+                
+                # Send pending reminders
+                try:
+                    automation_service.send_pending_reminders()
+                    log_info("[AUTOMATION_WORKER] Sent pending reminders")
+                except Exception as e:
+                    log_error(f"[AUTOMATION_WORKER] Error sending reminders: {str(e)}")
+                
+                # Check low inventory
+                try:
+                    automation_service.check_low_inventory_alerts()
+                    log_info("[AUTOMATION_WORKER] Checked low inventory alerts")
+                except Exception as e:
+                    log_error(f"[AUTOMATION_WORKER] Error checking inventory: {str(e)}")
+                
+                # Close inactive conversations
+                try:
+                    automation_service.close_inactive_conversations()
+                    log_info("[AUTOMATION_WORKER] Checked inactive conversations")
+                except Exception as e:
+                    log_error(f"[AUTOMATION_WORKER] Error closing conversations: {str(e)}")
+                
+                log_info("[AUTOMATION_WORKER] Automation checks completed")
+            finally:
+                db_session.close()
+        except Exception as e:
+            log_error(f"[AUTOMATION_WORKER] Unexpected error: {str(e)}", exc_info=True)
+        
+        # Wait 1 hour before next run
+        await asyncio.sleep(3600)
 
 
 # Shutdown Event

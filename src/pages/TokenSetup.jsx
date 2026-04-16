@@ -1,39 +1,50 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Key, CheckCircle, AlertCircle } from 'lucide-react';
+import { Key, CheckCircle, AlertCircle, Loader } from 'lucide-react';
+import authService from '../services/auth.service';
 
 const TokenSetup = () => {
     const [token, setToken] = useState('');
     const [message, setMessage] = useState('');
     const [isSuccess, setIsSuccess] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
     const navigate = useNavigate();
 
-    const handleSetToken = () => {
+    const handleSetToken = async () => {
         if (!token.trim()) {
             setMessage('Please enter a token');
             setIsSuccess(false);
             return;
         }
 
-        // Save token to localStorage
-        localStorage.setItem('access_token', token.trim());
+        setIsLoading(true);
 
-        // Set mock user
-        localStorage.setItem('careops_user', JSON.stringify({
-            id: 2,
-            name: 'Test User',
-            email: 'test@example.com',
-            role: 'admin'
-        }));
+        try {
+            // Save token to localStorage
+            localStorage.setItem('access_token', token.trim());
 
-        setMessage('✅ Token saved successfully! Redirecting to dashboard...');
-        setIsSuccess(true);
+            // Fetch real user data from the backend
+            const userData = await authService.getMe();
+            localStorage.setItem('careops_user', JSON.stringify(userData.user));
 
-        // Redirect to dashboard after 2 seconds
-        setTimeout(() => {
-            navigate('/dashboard');
-            window.location.reload(); // Force reload to use new token
-        }, 2000);
+            setMessage('✅ Token verified! Redirecting to dashboard...');
+            setIsSuccess(true);
+
+            // Redirect to dashboard after 2 seconds
+            setTimeout(() => {
+                navigate('/dashboard');
+                window.location.reload(); // Force reload to use new token
+            }, 2000);
+        } catch (error) {
+            // Token is invalid or backend is unreachable
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('careops_user');
+            setMessage(`❌ Invalid token or backend error: ${error?.response?.data?.detail || error.message}`);
+            setIsSuccess(false);
+            setToken('');
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     const handleClearAuth = () => {
@@ -99,6 +110,7 @@ const TokenSetup = () => {
                         placeholder="Paste your token here (starts with eyJ...)"
                         className="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none font-mono text-sm"
                         rows={4}
+                        disabled={isLoading}
                     />
                 </div>
 
@@ -121,13 +133,22 @@ const TokenSetup = () => {
                 <div className="flex space-x-4">
                     <button
                         onClick={handleSetToken}
-                        className="flex-1 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold py-3 px-6 rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl"
+                        disabled={isLoading}
+                        className="flex-1 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold py-3 px-6 rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
-                        Set Token & Continue
+                        {isLoading ? (
+                            <>
+                                <Loader className="w-4 h-4 animate-spin" />
+                                Verifying...
+                            </>
+                        ) : (
+                            'Set Token & Continue'
+                        )}
                     </button>
                     <button
                         onClick={handleClearAuth}
-                        className="px-6 py-3 border-2 border-slate-300 text-slate-700 font-semibold rounded-xl hover:bg-slate-50 transition-all"
+                        disabled={isLoading}
+                        className="px-6 py-3 border-2 border-slate-300 text-slate-700 font-semibold rounded-xl hover:bg-slate-50 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                         Clear Auth
                     </button>
@@ -137,7 +158,8 @@ const TokenSetup = () => {
                 <div className="mt-6 text-center">
                     <button
                         onClick={() => navigate('/dashboard')}
-                        className="text-sm text-slate-500 hover:text-slate-700 underline"
+                        disabled={isLoading}
+                        className="text-sm text-slate-500 hover:text-slate-700 underline disabled:opacity-60"
                     >
                         Skip and go to dashboard (will use existing token if any)
                     </button>

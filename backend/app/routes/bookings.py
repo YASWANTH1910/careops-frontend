@@ -20,11 +20,23 @@ def create_booking(
     """
     Create a new booking.
     
+    VALIDATIONS (service-level):
+    - Booking date cannot be in the past
+    - Contact must belong to the same business
+    
     EVENT TRIGGER: Sends confirmation message via automation.
     """
     service = BookingService(db)
-    booking = service.create_booking(booking_data)
-    return BookingResponse.model_validate(booking)
+    try:
+        booking = service.create_booking(booking_data, business_id=current_user.business_id)
+        return BookingResponse.model_validate(booking)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
 
 
 @router.get("", response_model=List[BookingResponse])
@@ -35,9 +47,18 @@ def get_bookings(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Get all bookings with pagination and optional status filter."""
+    """
+    Get all bookings with pagination and optional status filter.
+    
+    Pagination: skip, limit (max 100)
+    """
     service = BookingService(db)
-    bookings = service.get_bookings(skip=skip, limit=limit, status=status)
+    bookings = service.get_bookings(
+        business_id=current_user.business_id,
+        skip=skip,
+        limit=limit,
+        status=status
+    )
     return [BookingResponse.model_validate(b) for b in bookings]
 
 
@@ -49,7 +70,7 @@ def get_booking(
 ):
     """Get booking by ID."""
     service = BookingService(db)
-    booking = service.get_booking(booking_id)
+    booking = service.get_booking(booking_id, business_id=current_user.business_id)
     if not booking:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -68,13 +89,15 @@ def update_booking(
     """Update booking details."""
     service = BookingService(db)
     try:
-        booking = service.update_booking(booking_id, booking_data)
+        booking = service.update_booking(booking_id, booking_data, business_id=current_user.business_id)
         return BookingResponse.model_validate(booking)
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(e)
         )
+    except HTTPException:
+        raise
 
 
 @router.post("/{booking_id}/send-reminder", status_code=status.HTTP_200_OK)
@@ -86,7 +109,7 @@ def send_booking_reminder(
     """Manually send booking reminder."""
     service = BookingService(db)
     try:
-        service.send_reminder(booking_id)
+        service.send_reminder(booking_id, business_id=current_user.business_id)
         return {"message": "Reminder sent successfully"}
     except ValueError as e:
         raise HTTPException(
@@ -104,10 +127,27 @@ def send_form_reminder(
     """Manually send form completion reminder."""
     service = BookingService(db)
     try:
-        service.send_form_reminder(booking_id)
+        service.send_form_reminder(booking_id, business_id=current_user.business_id)
         return {"message": "Form reminder sent successfully"}
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(e)
         )
+
+
+@router.delete("/{booking_id}", status_code=status.HTTP_200_OK)
+def delete_booking(
+    booking_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Delete a booking."""
+    service = BookingService(db)
+    deleted = service.delete_booking(booking_id, business_id=current_user.business_id)
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Booking {booking_id} not found"
+        )
+    return {"message": "Booking deleted successfully"}

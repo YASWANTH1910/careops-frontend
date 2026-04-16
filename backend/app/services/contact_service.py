@@ -2,15 +2,17 @@
 Contact Service — Business logic for contact management.
 
 Multi-tenant isolation ensures all queries filter by business_id.
+Includes service-level validations for data integrity.
 """
 from sqlalchemy.orm import Session
+from fastapi import HTTPException, status
 from app.models.contact import Contact
 from app.schemas.contact_schema import ContactCreate, ContactUpdate
-from app.core.logger import log_info
+from app.core.logger import log_info, log_warning
 
 
 class ContactService:
-    """Service for managing contacts with multi-tenant isolation."""
+    """Service for managing contacts with multi-tenant isolation and validations."""
     
     def __init__(self, db: Session):
         self.db = db
@@ -19,13 +21,48 @@ class ContactService:
         """
         Create a new contact scoped to business_id.
         
+        VALIDATIONS:
+        - Name is required (non-empty)
+        - Email is required (non-empty)
+        - Email must be unique within the same business_id
+        
         Args:
             contact_data: ContactCreate schema
             business_id: Tenant ID from authenticated user
             
         Returns:
             Created Contact model
+            
+        Raises:
+            HTTPException: If validation fails
         """
+        # Validation: Name required
+        if not contact_data.name or not contact_data.name.strip():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Name is required and cannot be empty"
+            )
+        
+        # Validation: Email required
+        if not contact_data.email or not contact_data.email.strip():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email is required and cannot be empty"
+            )
+        
+        # Validation: Email must be unique within this business
+        existing_contact = self.db.query(Contact).filter(
+            Contact.business_id == business_id,
+            Contact.email == contact_data.email.strip().lower()
+        ).first()
+        
+        if existing_contact:
+            log_warning(f"[SERVICE] Duplicate email attempt: {contact_data.email} for business {business_id}")
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"A contact with email '{contact_data.email}' already exists in this business"
+            )
+        
         log_info(f"[SERVICE] Creating contact: {contact_data.name} for business {business_id}")
         
         contact = Contact(
@@ -44,7 +81,11 @@ class ContactService:
         Get all contacts for a business with pagination.
         
         Multi-tenant isolation: filtered by business_id.
+        Pagination: enforces max limit of 100
         """
+        # Enforce max limit
+        limit = min(limit, 100)
+        
         return self.db.query(Contact).filter(
             Contact.business_id == business_id
         ).offset(skip).limit(limit).all()
@@ -66,6 +107,9 @@ class ContactService:
         """
         Update a contact, scoped to business_id.
         
+        VALIDATIONS:
+        - If email is being updated, it must be unique within business_id
+        
         Raises ValueError if contact not found.
         
         Multi-tenant isolation: filtered by business_id.
@@ -76,8 +120,26 @@ class ContactService:
         if not contact:
             raise ValueError(f"Contact {contact_id} not found")
         
-        # Update fields that are set
+        # Validation: If email is being updated, check uniqueness
         update_data = contact_data.model_dump(exclude_unset=True)
+        if 'email' in update_data and update_data['email']:
+            new_email = update_data['email'].strip().lower()
+            
+            # Check if another contact already has this email
+            existing = self.db.query(Contact).filter(
+                Contact.business_id == business_id,
+                Contact.email == new_email,
+                Contact.id != contact_id  # Exclude current contact
+            ).first()
+            
+            if existing:
+                log_warning(f"[SERVICE] Duplicate email during update: {new_email}")
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"Email '{new_email}' is already used by another contact in this business"
+                )
+        
+        # Update fields that are set
         for field, value in update_data.items():
             setattr(contact, field, value)
         
@@ -112,7 +174,10 @@ class ContactService:
         Search contacts by name, email, or phone.
         
         Multi-tenant isolation: filtered by business_id.
+        Pagination: enforces max limit of 100
         """
+        limit = min(limit, 100)
+        
         return self.db.query(Contact).filter(
             Contact.business_id == business_id,
             (Contact.name.ilike(f"%{query}%")) |
@@ -125,7 +190,10 @@ class ContactService:
         Get contacts filtered by status.
         
         Multi-tenant isolation: filtered by business_id.
+        Pagination: enforces max limit of 100
         """
+        limit = min(limit, 100)
+        
         return self.db.query(Contact).filter(
             Contact.business_id == business_id,
             Contact.status == status
