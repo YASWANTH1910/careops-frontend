@@ -36,7 +36,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     Includes CORS headers so that 500 responses are visible to the browser
     (without these, the browser sees a CORS error instead of the real 500).
     """
-    log_error(f"Unhandled exception: {str(exc)}", exc_info=True)
+    log_error(f"Unhandled exception: {str(exc)}")
 
     origin = request.headers.get("origin", "")
     headers = {}
@@ -121,7 +121,7 @@ async def automation_worker():
             finally:
                 db_session.close()
         except Exception as e:
-            log_error(f"[AUTOMATION_WORKER] Unexpected error: {str(e)}", exc_info=True)
+            log_error(f"[AUTOMATION_WORKER] Unexpected error: {str(e)}")
         
         # Wait 1 hour before next run
         await asyncio.sleep(3600)

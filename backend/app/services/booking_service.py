@@ -92,7 +92,7 @@ class BookingService:
             self.automation.handle_booking_created(booking)
             log_info(f"[SERVICE] Automation completed successfully")
         except Exception as e:
-            log_warning(f"[SERVICE] Automation failed (non-blocking): {str(e)}", exc_info=True)
+            log_warning(f"[SERVICE] Automation failed (non-blocking): {str(e)}")
         
         return booking
     

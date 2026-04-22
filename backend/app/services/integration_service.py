@@ -69,7 +69,7 @@ class IntegrationService:
             return True
             
         except Exception as e:
-            log_error(f"[INTEGRATION] Failed to send email to {to_email}: {str(e)}", exc_info=True)
+            log_error(f"[INTEGRATION] Failed to send email to {to_email}: {str(e)}")
             
             try:
                 # Update message status
@@ -91,7 +91,7 @@ class IntegrationService:
                 self.db.commit()
                 log_info(f"[INTEGRATION] Created alert for email failure")
             except Exception as alert_error:
-                log_error(f"[INTEGRATION] Failed to create failure alert: {str(alert_error)}", exc_info=True)
+                log_error(f"[INTEGRATION] Failed to create failure alert: {str(alert_error)}")
             
             return False
     
@@ -141,7 +141,7 @@ class IntegrationService:
             return True
             
         except Exception as e:
-            log_error(f"[INTEGRATION] Failed to send SMS to {to_phone}: {str(e)}", exc_info=True)
+            log_error(f"[INTEGRATION] Failed to send SMS to {to_phone}: {str(e)}")
             
             try:
                 # Update message status
@@ -163,7 +163,7 @@ class IntegrationService:
                 self.db.commit()
                 log_info(f"[INTEGRATION] Created alert for SMS failure")
             except Exception as alert_error:
-                log_error(f"[INTEGRATION] Failed to create failure alert: {str(alert_error)}", exc_info=True)
+                log_error(f"[INTEGRATION] Failed to create failure alert: {str(alert_error)}")
             
             return False
     
@@ -197,7 +197,7 @@ class IntegrationService:
             return True
             
         except Exception as e:
-            log_error(f"[INTEGRATION] Failed to create calendar event: {str(e)}", exc_info=True)
+            log_error(f"[INTEGRATION] Failed to create calendar event: {str(e)}")
             
             try:
                 # Create integration alert with proper business_id
@@ -214,7 +214,7 @@ class IntegrationService:
                 self.db.commit()
                 log_info(f"[INTEGRATION] Created alert for calendar event failure")
             except Exception as alert_error:
-                log_error(f"[INTEGRATION] Failed to create failure alert: {str(alert_error)}", exc_info=True)
+                log_error(f"[INTEGRATION] Failed to create failure alert: {str(alert_error)}")
             
             return False
     
@@ -239,7 +239,7 @@ class IntegrationService:
             return True
             
         except Exception as e:
-            log_error(f"[INTEGRATION] Failed to trigger webhook: {str(e)}", exc_info=True)
+            log_error(f"[INTEGRATION] Failed to trigger webhook: {str(e)}")
             
             try:
                 # Create integration alert with proper business_id
@@ -256,6 +256,6 @@ class IntegrationService:
                 self.db.commit()
                 log_info(f"[INTEGRATION] Created alert for webhook failure")
             except Exception as alert_error:
-                log_error(f"[INTEGRATION] Failed to create failure alert: {str(alert_error)}", exc_info=True)
+                log_error(f"[INTEGRATION] Failed to create failure alert: {str(alert_error)}")
             
             return False

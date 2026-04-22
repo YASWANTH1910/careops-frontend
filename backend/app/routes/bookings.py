@@ -73,7 +73,7 @@ def create_public_booking(
     except HTTPException:
         raise
     except Exception as e:
-        log_info(f"[ROUTE] Error creating public booking: {str(e)}", exc_info=True)
+        log_info(f"[ROUTE] Error creating public booking: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
@@ -106,7 +106,7 @@ def create_booking(
     except HTTPException:
         raise
     except Exception as e:
-        log_info(f"[ROUTE] Error creating booking: {str(e)}", exc_info=True)
+        log_info(f"[ROUTE] Error creating booking: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
