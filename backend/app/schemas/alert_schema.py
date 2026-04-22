@@ -7,6 +7,7 @@ from app.models.alert import AlertType, AlertSeverity
 # Request Schemas
 class AlertCreate(BaseModel):
     """Schema for creating a new alert."""
+    business_id: int
     type: AlertType
     severity: AlertSeverity
     message: str

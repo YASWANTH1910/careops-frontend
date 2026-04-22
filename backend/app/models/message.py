@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Enum as SQLEnum
 from sqlalchemy.orm import relationship
-from datetime import datetime
+from datetime import datetime, timezone
 import enum
 from app.core.database import Base
 
@@ -44,7 +44,7 @@ class Message(Base):
     content = Column(String(5000), nullable=False)
     subject = Column(String(500), nullable=True)  # For emails
     error_message = Column(String(1000), nullable=True)  # If delivery failed
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
     sent_at = Column(DateTime, nullable=True)
 
     # Relationships

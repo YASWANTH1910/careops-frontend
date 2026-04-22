@@ -95,7 +95,7 @@ class InventoryService:
         for field, value in update_data.items():
             setattr(inventory, field, value)
         
-        inventory.updated_at = datetime.utcnow()
+        inventory.updated_at = datetime.now(timezone.utc)
         self.db.commit()
         self.db.refresh(inventory)
         

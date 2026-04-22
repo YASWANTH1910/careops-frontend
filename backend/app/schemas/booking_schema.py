@@ -32,13 +32,14 @@ class BookingResponse(BaseModel):
     id: int
     contact_id: int
     assigned_user_id: Optional[int]
-    status: BookingStatus
-    form_status: FormStatus
+    status: str  # Changed from BookingStatus to str since we store as string value
+    form_status: str  # Changed from FormStatus to str since we store as string value
     start_time: datetime
     end_time: datetime
     service_type: Optional[str]
     notes: Optional[str]
     created_at: datetime
+    business_id: Optional[int] = None  # Added optional business_id to response
     
     class Config:
         from_attributes = True

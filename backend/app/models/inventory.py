@@ -20,8 +20,8 @@ class Inventory(Base):
     threshold = Column(Integer, nullable=False, default=10)
     unit = Column(String(50), nullable=True)
     notes = Column(String(500), nullable=True)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
     # Relationships
     business = relationship("Business", back_populates="inventory")

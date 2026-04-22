@@ -36,6 +36,20 @@ const contactService = {
     },
 
     /**
+     * Create a public contact (no auth required)
+     * Used for public booking flows
+     */
+    async createPublicContact(businessId, name, email, phone) {
+        const response = await api.post('/contacts/public', {
+            business_id: businessId,
+            name,
+            email,
+            phone: phone || null
+        });
+        return response.data;
+    },
+
+    /**
      * Update contact/lead fields
      */
     async updateContact(id, contactData) {

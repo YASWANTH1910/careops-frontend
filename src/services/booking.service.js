@@ -30,6 +30,23 @@ const bookingService = {
     },
 
     /**
+     * Create a public booking (no auth required)
+     * Used for public booking form submissions
+     * Expects contact_id (contact should be created first via createPublicContact)
+     */
+    async createPublicBooking(businessId, contactId, startTime, endTime, serviceType, notes = null) {
+        const response = await api.post('/bookings/public', {
+            business_id: businessId,
+            contact_id: contactId,
+            start_time: startTime,
+            end_time: endTime,
+            service_type: serviceType,
+            notes: notes
+        });
+        return response.data;
+    },
+
+    /**
      * Update booking
      */
     async updateBooking(id, bookingData) {

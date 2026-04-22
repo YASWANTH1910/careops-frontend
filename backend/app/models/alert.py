@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey, Enum as SQLEnum
 from sqlalchemy.orm import relationship
-from datetime import datetime
+from datetime import datetime, timezone
 import enum
 from app.core.database import Base
 
@@ -37,7 +37,7 @@ class Alert(Base):
     details = Column(String(2000), nullable=True)
     is_dismissed = Column(Boolean, default=False, nullable=False, index=True)
     dismissed_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
 
     # Reference fields for context
     reference_type = Column(String(50), nullable=True)  # e.g., "inventory", "booking"

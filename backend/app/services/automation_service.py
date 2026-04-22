@@ -1,4 +1,5 @@
 from sqlalchemy.orm import Session
+from datetime import datetime, timezone
 from app.core.logger import log_info
 from app.models.contact import Contact
 from app.models.booking import Booking
@@ -28,21 +29,29 @@ class AutomationService:
         log_info(f"[AUTOMATION] Handling new contact event: {contact.id}")
         
         if contact.email:
-            success = self.integration.send_email(
-                to_email=contact.email,
-                subject="Welcome to CareOps!",
-                content=f"Hi {contact.name},\n\nThank you for contacting us. We'll be in touch soon!",
-                contact_id=contact.id
-            )
-            log_info(f"[AUTOMATION] Welcome email sent: {success}")
+            try:
+                success = self.integration.send_email(
+                    to_email=contact.email,
+                    subject="Welcome to CareOps!",
+                    content=f"Hi {contact.name},\n\nThank you for contacting us. We'll be in touch soon!",
+                    contact_id=contact.id,
+                    business_id=contact.business_id
+                )
+                log_info(f"[AUTOMATION] Welcome email sent: {success}")
+            except Exception as e:
+                log_info(f"[AUTOMATION] Email sending failed (non-blocking): {str(e)}")
         
         if contact.phone:
-            success = self.integration.send_sms(
-                to_phone=contact.phone,
-                content=f"Hi {contact.name}, thank you for contacting us!",
-                contact_id=contact.id
-            )
-            log_info(f"[AUTOMATION] Welcome SMS sent: {success}")
+            try:
+                success = self.integration.send_sms(
+                    to_phone=contact.phone,
+                    content=f"Hi {contact.name}, thank you for contacting us!",
+                    contact_id=contact.id,
+                    business_id=contact.business_id
+                )
+                log_info(f"[AUTOMATION] Welcome SMS sent: {success}")
+            except Exception as e:
+                log_info(f"[AUTOMATION] SMS sending failed (non-blocking): {str(e)}")
     
     def handle_booking_created(self, booking: Booking):
         """
@@ -59,30 +68,42 @@ class AutomationService:
         message = f"Hi {contact.name}, your booking is confirmed for {booking.start_time.strftime('%Y-%m-%d %H:%M')}."
         
         if contact.email:
-            success = self.integration.send_email(
-                to_email=contact.email,
-                subject="Booking Confirmation",
-                content=message,
-                contact_id=contact.id
-            )
-            log_info(f"[AUTOMATION] Booking confirmation email sent: {success}")
+            try:
+                success = self.integration.send_email(
+                    to_email=contact.email,
+                    subject="Booking Confirmation",
+                    content=message,
+                    contact_id=contact.id,
+                    business_id=booking.business_id
+                )
+                log_info(f"[AUTOMATION] Booking confirmation email sent: {success}")
+            except Exception as e:
+                log_info(f"[AUTOMATION] Email sending failed (non-blocking): {str(e)}")
         
         if contact.phone:
-            success = self.integration.send_sms(
-                to_phone=contact.phone,
-                content=message,
-                contact_id=contact.id
-            )
-            log_info(f"[AUTOMATION] Booking confirmation SMS sent: {success}")
+            try:
+                success = self.integration.send_sms(
+                    to_phone=contact.phone,
+                    content=message,
+                    contact_id=contact.id,
+                    business_id=booking.business_id
+                )
+                log_info(f"[AUTOMATION] Booking confirmation SMS sent: {success}")
+            except Exception as e:
+                log_info(f"[AUTOMATION] SMS sending failed (non-blocking): {str(e)}")
         
         # Create calendar event
         if contact.email:
-            self.integration.create_calendar_event(
-                title=f"Booking with {contact.name}",
-                start_time=booking.start_time,
-                end_time=booking.end_time,
-                attendee_email=contact.email
-            )
+            try:
+                self.integration.create_calendar_event(
+                    title=f"Booking with {contact.name}",
+                    start_time=booking.start_time,
+                    end_time=booking.end_time,
+                    attendee_email=contact.email,
+                    business_id=booking.business_id
+                )
+            except Exception as e:
+                log_info(f"[AUTOMATION] Calendar event creation failed (non-blocking): {str(e)}")
     
     def handle_booking_reminder(self, booking: Booking):
         """
@@ -98,19 +119,27 @@ class AutomationService:
         message = f"Hi {contact.name}, reminder: your booking is tomorrow at {booking.start_time.strftime('%H:%M')}."
         
         if contact.email:
-            self.integration.send_email(
-                to_email=contact.email,
-                subject="Booking Reminder",
-                content=message,
-                contact_id=contact.id
-            )
+            try:
+                self.integration.send_email(
+                    to_email=contact.email,
+                    subject="Booking Reminder",
+                    content=message,
+                    contact_id=contact.id,
+                    business_id=booking.business_id
+                )
+            except Exception as e:
+                log_info(f"[AUTOMATION] Email sending failed (non-blocking): {str(e)}")
         
         if contact.phone:
-            self.integration.send_sms(
-                to_phone=contact.phone,
-                content=message,
-                contact_id=contact.id
-            )
+            try:
+                self.integration.send_sms(
+                    to_phone=contact.phone,
+                    content=message,
+                    contact_id=contact.id,
+                    business_id=booking.business_id
+                )
+            except Exception as e:
+                log_info(f"[AUTOMATION] SMS sending failed (non-blocking): {str(e)}")
     
     def handle_form_pending_reminder(self, booking: Booking):
         """
@@ -126,19 +155,27 @@ class AutomationService:
         message = f"Hi {contact.name}, please complete your intake form before your appointment."
         
         if contact.email:
-            self.integration.send_email(
-                to_email=contact.email,
-                subject="Form Reminder",
-                content=message,
-                contact_id=contact.id
-            )
+            try:
+                self.integration.send_email(
+                    to_email=contact.email,
+                    subject="Form Reminder",
+                    content=message,
+                    contact_id=contact.id,
+                    business_id=booking.business_id
+                )
+            except Exception as e:
+                log_info(f"[AUTOMATION] Email sending failed (non-blocking): {str(e)}")
         
         if contact.phone:
-            self.integration.send_sms(
-                to_phone=contact.phone,
-                content=message,
-                contact_id=contact.id
-            )
+            try:
+                self.integration.send_sms(
+                    to_phone=contact.phone,
+                    content=message,
+                    contact_id=contact.id,
+                    business_id=booking.business_id
+                )
+            except Exception as e:
+                log_info(f"[AUTOMATION] SMS sending failed (non-blocking): {str(e)}")
     
     def should_stop_automation(self, contact_id: int) -> bool:
         """

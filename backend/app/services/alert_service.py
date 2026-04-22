@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from datetime import datetime
+from datetime import datetime, timezone
 from app.models.alert import Alert, AlertType, AlertSeverity
 from app.schemas.alert_schema import AlertCreate
 from app.core.logger import log_info
@@ -35,7 +35,7 @@ class AlertService:
             raise ValueError(f"Alert {alert_id} not found")
         
         alert.is_dismissed = True
-        alert.dismissed_at = datetime.utcnow()
+        alert.dismissed_at = datetime.now(timezone.utc)
         
         self.db.commit()
         self.db.refresh(alert)

@@ -133,7 +133,7 @@ class ServiceService:
         for field, value in update_data.items():
             setattr(service, field, value)
         
-        service.updated_at = datetime.utcnow()
+        service.updated_at = datetime.now(timezone.utc)
         self.db.commit()
         self.db.refresh(service)
         
@@ -154,7 +154,7 @@ class ServiceService:
             return False
         
         service.is_active = False
-        service.updated_at = datetime.utcnow()
+        service.updated_at = datetime.now(timezone.utc)
         self.db.commit()
         
         log_info(f"[SERVICE] Service deleted (soft): id={service_id}")

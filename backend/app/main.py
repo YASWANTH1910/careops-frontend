@@ -68,14 +68,6 @@ def health_check():
 # Startup Event
 @app.on_event("startup")
 async def startup_event():
-    """
-    Application startup event.
-    
-    Initialize database tables in development.
-    In production, use Alembic migrations instead.
-    
-    EVENT TRIGGER: Start background automation worker.
-    """
     log_info(f"[STARTUP] Starting CareOps API in {settings.ENVIRONMENT} mode")
     
     if not settings.is_production:
@@ -91,17 +83,6 @@ async def startup_event():
 
 
 async def automation_worker():
-    """
-    Background task worker for running automations periodically.
-    
-    TASKS:
-    - Send pending booking reminders
-    - Check low inventory alerts
-    - Close inactive conversations
-    - Process pending form submissions
-    
-    Runs every 3600 seconds (1 hour).
-    """
     log_info("[AUTOMATION_WORKER] Background worker started")
     
     await asyncio.sleep(5)  # Wait 5 seconds before first run
@@ -165,6 +146,7 @@ app.include_router(conversations.router)
 app.include_router(leads.router)
 app.include_router(forms.router)
 app.include_router(services.router)
+app.include_router(services.public_router)
 app.include_router(business.router)
 
 # Root Endpoint

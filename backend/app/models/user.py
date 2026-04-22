@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Enum as SQLEnum
 from sqlalchemy.orm import relationship
-from datetime import datetime
+from datetime import datetime, timezone
 import enum
 from app.core.database import Base
 
@@ -35,7 +35,7 @@ class User(Base):
     hashed_password = Column(String(60), nullable=False)  # Bcrypt hash is always 60 chars
     role = Column(SQLEnum(UserRole), nullable=False, default=UserRole.ADMIN)
 
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
     # Relationships
     business = relationship("Business", back_populates="users")

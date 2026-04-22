@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, DateTime, Boolean, Enum as SQLEnum
 from sqlalchemy.orm import relationship
-from datetime import datetime
+from datetime import datetime, timezone
 import enum
 from app.core.database import Base
 
@@ -23,7 +23,7 @@ class Business(Base):
     name = Column(String(255), nullable=False)
     plan = Column(SQLEnum(BusinessPlan), nullable=False, default=BusinessPlan.FREE)
     is_onboarded = Column(Boolean, nullable=False, default=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
     # Relationships
     users = relationship("User", back_populates="business", cascade="all, delete-orphan")

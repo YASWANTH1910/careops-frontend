@@ -1,8 +1,10 @@
 
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
-import { useCareOps } from '../../context/CareOpsContext';
-import api from '../../services/api';
+import bookingService from '../../services/booking.service';
+import contactService from '../../services/contact.service';
+import serviceService from '../../services/service.service';
+import { generateTimeSlots } from '../../utils/timeSlotGenerator';
 import {
     Calendar as CalendarIcon,
     Clock,
@@ -20,25 +22,8 @@ import {
 } from 'lucide-react';
 
 const PublicBookingPage = () => {
-    const { businessId: urlBusinessId } = useParams();
-    // Use businessId from URL, fallback to 1 for testing
-    const businessId = urlBusinessId || '1';
-    
-    console.log('[PublicBookingPage] Component mounted. businessId from URL:', urlBusinessId, '| Using:', businessId);
-    
-    const {
-        bookingConfig,
-        findOrCreateContact,
-        findOrCreateConversation,
-        sendBookingConfirmation,
-        scheduleReminders,
-        addMessageToConversation,
-        addBooking,
-        integrations,
-        sendFormsForBooking,
-        deductResourceUsage,
-        generateAlertsForBooking
-    } = useCareOps();
+    // Hardcode businessId for now - in future this should come from URL params
+    const BUSINESS_ID = 2;
 
     // API-Fetched Services
     const [services, setServices] = useState([]);
@@ -52,34 +37,30 @@ const PublicBookingPage = () => {
     const [selectedTime, setSelectedTime] = useState(null);
     const [customerInfo, setCustomerInfo] = useState({ name: '', email: '', phone: '' });
     const [loading, setLoading] = useState(false);
+    
+    // Dynamically generated time slots
+    const [timeSlots, setTimeSlots] = useState([]);
 
     // Fetch services on component mount
     useEffect(() => {
-        console.log('[PublicBookingPage] useEffect running. businessId:', businessId);
+        console.log('[PublicBookingPage] Fetching services');
         
         const fetchServices = async () => {
             try {
                 setServicesLoading(true);
                 setServicesError(null);
                 
-                const endpoint = `/public/services/${businessId}`;
-                console.log('[PublicBookingPage] Starting API call to:', endpoint);
-                console.log('[PublicBookingPage] API base URL:', api.defaults.baseURL);
+                // Hardcode businessId = 2 for now
+                const businessId = 2;
+                const data = await serviceService.getPublicServices(businessId);
                 
-                const response = await api.get(endpoint);
+                console.log('[PublicBookingPage] Services loaded:', data);
+                console.log('[PublicBookingPage] Number of services:', data?.length || 0);
                 
-                console.log('[PublicBookingPage] API response received:', response);
-                console.log('[PublicBookingPage] Services data:', response.data);
-                console.log('[PublicBookingPage] Number of services:', response.data?.length || 0);
-                
-                setServices(response.data || []);
+                setServices(data || []);
                 setServicesLoading(false);
-                console.log('[PublicBookingPage] Services state updated');
             } catch (error) {
-                console.error('[PublicBookingPage] Error caught:', error);
-                console.error('[PublicBookingPage] Error status:', error.response?.status);
-                console.error('[PublicBookingPage] Error data:', error.response?.data);
-                console.error('[PublicBookingPage] Error message:', error.message);
+                console.error('[PublicBookingPage] Error loading services:', error);
                 
                 const errorMsg = error.response?.data?.detail || error.message || 'Failed to load services';
                 setServicesError(errorMsg);
@@ -87,9 +68,8 @@ const PublicBookingPage = () => {
             }
         };
 
-        console.log('[PublicBookingPage] About to call fetchServices');
         fetchServices();
-    }, [businessId]);
+    }, []);
 
     // Helper: Scroll to top on step change
     useEffect(() => {
@@ -98,12 +78,32 @@ const PublicBookingPage = () => {
 
     const handleServiceSelect = (service) => {
         setSelectedService(service);
+        // Reset previous selections
+        setSelectedDate(null);
+        setSelectedTime(null);
+        // Generate time slots based on service duration
+        const duration = service.duration_minutes || 60;
+        const slots = generateTimeSlots(new Date(), duration);
+        setTimeSlots(slots);
+        console.log('[PublicBookingPage] Service selected:', service.name, 'Duration:', duration, 'Slots:', slots);
         setStep(2);
     };
 
     const handleTimeSelect = (time) => {
         setSelectedTime(time);
     };
+
+    // Regenerate time slots when date changes
+    useEffect(() => {
+        if (selectedService && selectedDate) {
+            const duration = selectedService.duration_minutes || 60;
+            const slots = generateTimeSlots(selectedDate, duration);
+            setTimeSlots(slots);
+            // Reset time selection when date changes
+            setSelectedTime(null);
+            console.log('[PublicBookingPage] Date changed, regenerating slots:', slots);
+        }
+    }, [selectedDate, selectedService]);
 
     const handleContinue = () => {
         if (step === 2 && selectedDate && selectedTime) setStep(3);
@@ -116,69 +116,55 @@ const PublicBookingPage = () => {
 
     const handleSubmitBooking = async () => {
         setLoading(true);
-        // Simulate network delay for better UX
-        await new Promise(resolve => setTimeout(resolve, 1500));
+        try {
+            console.log('[PublicBookingPage] Starting booking submission flow...');
+            
+            // Step 1: Create or find contact
+            console.log('[PublicBookingPage] Step 1: Creating/finding contact...');
+            const contact = await contactService.createPublicContact(
+                BUSINESS_ID,
+                customerInfo.name,
+                customerInfo.email,
+                customerInfo.phone
+            );
+            console.log('[PublicBookingPage] Contact created/found:', contact);
+            
+            if (!contact || !contact.id) {
+                throw new Error('Failed to create contact - no contact ID returned');
+            }
 
-        // Format Date string YYYY-MM-DD
-        const dateStr = selectedDate.toISOString().split('T')[0];
+            // Step 2: Calculate start and end times
+            const start = new Date(selectedDate);
+            const [hours, minutes] = selectedTime.split(':');
+            start.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+            
+            const end = new Date(start);
+            end.setMinutes(end.getMinutes() + (selectedService.duration_minutes || 60));
 
-        // 1. Find/Create Contact
-        const contact = findOrCreateContact(customerInfo);
-
-        // 2. Create Booking
-        const booking = addBooking({
-            id: Date.now().toString(),
-            contactId: contact.id,
-            customerName: customerInfo.name,
-            service: selectedService.name,
-            serviceId: selectedService.id,
-            date: dateStr,
-            time: selectedTime,
-            duration: selectedService.duration_minutes,
-            location: 'In-Person',
-            status: 'Confirmed',
-            createdAt: new Date().toISOString()
-        });
-
-        // 3. Conversation & Messaging Logic
-        const conversation = findOrCreateConversation(contact.id, contact.name, {
-            contactEmail: contact.email,
-            contactPhone: contact.phone,
-            automationStatus: 'Active',
-            relatedBookingId: booking.id
-        });
-
-        // 4. Send Comms & Forms
-        sendBookingConfirmation(conversation.id, {
-            service: selectedService.name,
-            date: dateStr,
-            time: selectedTime
-        });
-
-        const sentForms = sendFormsForBooking(booking.id, selectedService.id);
-        if (sentForms.length > 0) {
-            const channel = integrations.email.connected ? 'email' : 'sms';
-            addMessageToConversation(conversation.id, {
-                sender: 'system',
-                content: `We've sent you ${sentForms.length} form(s) to complete before your appointment.`,
-                channel,
-                type: 'form_reminder',
-                deliveryStatus: 'delivered',
-                read: true
-            });
+            // Step 3: Create booking with the contact ID from step 1
+            console.log('[PublicBookingPage] Step 3: Creating booking...');
+            const booking = await bookingService.createPublicBooking(
+                BUSINESS_ID,
+                contact.id,
+                start.toISOString(),
+                end.toISOString(),
+                selectedService.name,
+                null
+            );
+            console.log('[PublicBookingPage] Booking created successfully:', booking);
+            
+            if (!booking || !booking.id) {
+                throw new Error('Failed to create booking - no booking ID returned');
+            }
+            
+            setLoading(false);
+            setStep(4);
+        } catch (error) {
+            console.error('[PublicBookingPage] Error during booking submission:', error);
+            setLoading(false);
+            const errorMsg = error.response?.data?.detail || error.message || 'An unexpected error occurred';
+            alert('Booking failed: ' + errorMsg);
         }
-
-        // 5. Operations
-        scheduleReminders(conversation.id, {
-            service: selectedService.name,
-            date: dateStr,
-            time: selectedTime
-        });
-        deductResourceUsage(selectedService.id);
-        generateAlertsForBooking(booking);
-
-        setLoading(false);
-        setStep(4);
     };
 
     // --- Render Components ---
@@ -293,7 +279,7 @@ const PublicBookingPage = () => {
                             setSelectedDate={setSelectedDate}
                             selectedTime={selectedTime}
                             onTimeSelect={handleTimeSelect}
-                            timeSlots={bookingConfig.availability.timeSlots}
+                            timeSlots={timeSlots}
                             onContinue={handleContinue}
                         />
                     )}
@@ -463,7 +449,7 @@ const DateTimeSelection = ({ selectedDate, setSelectedDate, selectedTime, onTime
                                 {currentMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
                             </h2>
                             <div className="flex gap-2">
-                                <button onClick={prevMonth} disabled={currentMonth <= new Date().setsetDate(1)} className="p-2 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-30">
+                                <button onClick={prevMonth} disabled={currentMonth <= new Date().setDate(1)} className="p-2 hover:bg-slate-100 rounded-lg transition-colors disabled:opacity-30">
                                     <ChevronLeft className="w-5 h-5 text-slate-600" />
                                 </button>
                                 <button onClick={nextMonth} className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
@@ -510,21 +496,28 @@ const DateTimeSelection = ({ selectedDate, setSelectedDate, selectedTime, onTime
                 {/* Time Slots */}
                 <div className="w-full lg:w-48">
                     <h3 className="font-bold text-slate-900 mb-4">Available Times</h3>
+
                     {!selectedDate ? (
                         <div className="text-sm text-slate-400 italic text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-200">
                             Select a date first
                         </div>
+                    ) : !Array.isArray(timeSlots) || timeSlots.length === 0 ? (
+                        <div className="text-sm text-slate-400 italic text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                            No available time slots
+                        </div>
                     ) : (
                         <div className="grid grid-cols-2 lg:grid-cols-1 gap-2 max-h-[360px] overflow-y-auto pr-1">
-                            {timeSlots.map(time => (
+                            {timeSlots.map((time) => (
                                 <button
                                     key={time}
                                     onClick={() => onTimeSelect(time)}
                                     className={`
                                         py-2 px-4 rounded-xl text-sm font-medium transition-all border
-                                        ${selectedTime === time
-                                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-md'
-                                            : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:text-indigo-600'}
+                                        ${
+                                            selectedTime === time
+                                                ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
+                                                : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:text-indigo-600"
+                                        }
                                     `}
                                 >
                                     {time}
@@ -536,16 +529,16 @@ const DateTimeSelection = ({ selectedDate, setSelectedDate, selectedTime, onTime
             </div>
 
             <div className="mt-8 pt-6 border-t border-slate-200 flex justify-end">
-                <button
-                    onClick={onContinue}
-                    disabled={!selectedDate || !selectedTime}
-                    className="px-8 py-3 bg-indigo-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-200 hover:shadow-xl hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-                >
-                    Continue
-                    <ArrowRight className="w-4 h-4" />
-                </button>
-            </div>
-        </div>
+    <button
+        onClick={onContinue}
+        disabled={!selectedDate || !selectedTime}
+        className="px-8 py-3 bg-indigo-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-200 hover:shadow-xl hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+    >
+        Continue
+        <ArrowRight className="w-4 h-4" />
+    </button>
+</div>
+    </div>
     );
 };
 

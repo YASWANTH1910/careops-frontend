@@ -4,7 +4,7 @@ Form Service — Business logic for form and form submission management.
 Multi-tenant isolation ensures all queries filter by business_id.
 """
 from sqlalchemy.orm import Session
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List
 from app.models.form import Form, FormSubmission
 from app.schemas.form_schema import FormCreate, FormUpdate, FormSubmissionCreate, FormSubmissionUpdate
@@ -99,7 +99,7 @@ class FormService:
         if form_data.status is not None:
             form.status = form_data.status
         
-        form.updated_at = datetime.utcnow()
+        form.updated_at = datetime.now(timezone.utc)
         self.db.commit()
         self.db.refresh(form)
         

@@ -1,14 +1,57 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
+from pydantic import BaseModel
 from app.core.database import get_db
 from app.dependencies.auth_dependency import get_current_user, require_admin
 from app.models.user import User
 from app.schemas.contact_schema import ContactCreate, ContactUpdate, ContactResponse
 from app.services.contact_service import ContactService
 from app.services.automation_service import AutomationService
+from app.core.logger import log_info
 
 router = APIRouter(prefix="/contacts", tags=["Contacts"])
+
+
+# Schema for public contact creation (no auth required)
+class PublicContactCreate(BaseModel):
+    """Schema for creating a contact from public form."""
+    business_id: int
+    name: str
+    email: str
+    phone: Optional[str] = None
+
+
+@router.post("/public", response_model=ContactResponse, status_code=status.HTTP_201_CREATED)
+def create_public_contact(
+    contact_data: PublicContactCreate,
+    db: Session = Depends(get_db)
+):
+    """
+    Create a contact from public form (no authentication required).
+    
+    Used for public booking flows where customer provides their contact info.
+    """
+    log_info(f"[ROUTE] Creating public contact: {contact_data.email} for business {contact_data.business_id}")
+    
+    try:
+        service = ContactService(db)
+        contact = service.find_or_create_contact(
+            business_id=contact_data.business_id,
+            name=contact_data.name,
+            email=contact_data.email,
+            phone=contact_data.phone
+        )
+        log_info(f"[ROUTE] Public contact created/found: {contact.id}")
+        return ContactResponse.model_validate(contact)
+    except HTTPException:
+        raise
+    except Exception as e:
+        log_info(f"[ROUTE] Error creating public contact: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
 
 
 @router.post("", response_model=ContactResponse, status_code=status.HTTP_201_CREATED)

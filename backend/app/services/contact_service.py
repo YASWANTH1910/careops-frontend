@@ -17,6 +17,51 @@ class ContactService:
     def __init__(self, db: Session):
         self.db = db
     
+    def find_or_create_contact(self, business_id: int, name: str, email: str, phone: str = None) -> Contact:
+        """
+        Find an existing contact by email or create a new one.
+        
+        This is used for public booking flows where we don't require full validation.
+        
+        Args:
+            business_id: Tenant ID
+            name: Contact name
+            email: Contact email (unique per business)
+            phone: Contact phone (optional)
+            
+        Returns:
+            Contact model (existing or newly created)
+        """
+        log_info(f"[SERVICE] Finding or creating contact: {email} for business {business_id}")
+        
+        # Try to find existing contact by email
+        existing_contact = self.db.query(Contact).filter(
+            Contact.business_id == business_id,
+            Contact.email == email.strip().lower() if email else None
+        ).first()
+        
+        if existing_contact:
+            log_info(f"[SERVICE] Contact found: id={existing_contact.id}")
+            return existing_contact
+        
+        # Create new contact
+        log_info(f"[SERVICE] Creating new contact: {name} ({email}) for business {business_id}")
+        
+        contact = Contact(
+            business_id=business_id,
+            name=name.strip() if name else "Unknown",
+            email=email.strip().lower() if email else None,
+            phone=phone.strip() if phone else None,
+            status="New",
+            source="public_booking"
+        )
+        self.db.add(contact)
+        self.db.commit()
+        self.db.refresh(contact)
+        
+        log_info(f"[SERVICE] Contact created: id={contact.id}")
+        return contact
+    
     def create_contact(self, contact_data: ContactCreate, business_id: int) -> Contact:
         """
         Create a new contact scoped to business_id.

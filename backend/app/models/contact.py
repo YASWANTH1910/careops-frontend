@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text
 from sqlalchemy.orm import relationship
-from datetime import datetime
+from datetime import datetime, timezone
 from app.core.database import Base
 
 
@@ -25,7 +25,7 @@ class Contact(Base):
     tags = Column(String(500), nullable=True)   # comma-separated tags
     source = Column(String(100), nullable=True, default="manual")  # manual, lead_form, import
 
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False, index=True)
 
     # Relationships
     business = relationship("Business", back_populates="contacts")

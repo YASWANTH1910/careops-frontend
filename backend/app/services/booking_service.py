@@ -1,11 +1,11 @@
 from sqlalchemy.orm import Session
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import HTTPException, status
-from app.models.booking import Booking, BookingStatus
+from app.models.booking import Booking, BookingStatus, FormStatus
 from app.models.contact import Contact
 from app.schemas.booking_schema import BookingCreate, BookingUpdate
 from app.services.automation_service import AutomationService
-from app.core.logger import log_info, log_warning
+from app.core.logger import log_info, log_warning, log_error
 
 
 class BookingService:
@@ -25,47 +25,74 @@ class BookingService:
         Create a new booking with validations.
         
         VALIDATIONS:
-        - Booking start_time cannot be in the past
+        - Booking start_time cannot be too far in the past (allow 5 min buffer for clock skew)
         - Contact must belong to the same business_id
         
         EVENT TRIGGER: handle_booking_created
-        """
-        log_info(f"[SERVICE] Creating booking for contact {booking_data.contact_id}")
         
-        # Validation: Booking date cannot be in the past
-        if booking_data.start_time <= datetime.utcnow():
-            log_warning(f"[SERVICE] Past booking date rejected: {booking_data.start_time}")
+        CRITICAL: Automation errors NEVER rollback booking creation.
+        """
+        log_info(f"[SERVICE] Creating booking for contact {booking_data.contact_id}, business_id={business_id}")
+        
+        # Validation: Booking date cannot be more than 5 minutes in the past (clock skew tolerance)
+        # Use timezone-aware datetime for comparison with ISO timestamps
+        from datetime import timedelta
+        now = datetime.now(timezone.utc)
+        five_min_ago = now - timedelta(minutes=5)
+        
+        log_info(f"[SERVICE] Time validation: now={now}, booking_start={booking_data.start_time}, five_min_ago={five_min_ago}")
+        
+        if booking_data.start_time < five_min_ago:
+            log_warning(f"[SERVICE] Past booking date rejected: {booking_data.start_time} is more than 5 min before {now}")
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Booking date cannot be in the past"
+                detail=f"Booking date cannot be in the past (requested: {booking_data.start_time}, current: {now})"
             )
         
         # Validation: Contact must belong to the same business
+        log_info(f"[SERVICE] Looking up contact: contact_id={booking_data.contact_id}, business_id={business_id}")
         contact = self.db.query(Contact).filter(
             Contact.id == booking_data.contact_id,
             Contact.business_id == business_id
         ).first()
         
         if not contact:
-            log_warning(f"[SERVICE] Contact {booking_data.contact_id} not found for business {business_id}")
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Contact does not belong to your business or does not exist"
-            )
+            log_warning(f"[SERVICE] Contact {booking_data.contact_id} not found or not owned by business {business_id}")
+            # Check if contact exists at all
+            any_contact = self.db.query(Contact).filter(Contact.id == booking_data.contact_id).first()
+            if not any_contact:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Contact {booking_data.contact_id} does not exist"
+                )
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Contact {booking_data.contact_id} does not belong to business {business_id}"
+                )
+        
+        log_info(f"[SERVICE] Validation passed - contact found: {contact.name}, email={contact.email}")
         
         # Create booking
         booking = Booking(
             **booking_data.model_dump(),
-            business_id=business_id
+            business_id=business_id,
+            status=BookingStatus.PENDING.value,  # Use .value to get "pending" string
+            form_status=FormStatus.PENDING.value  # Use .value to get "pending" string
         )
         self.db.add(booking)
         self.db.commit()
         self.db.refresh(booking)
         
-        log_info(f"[SERVICE] Booking created: {booking.id}")
+        log_info(f"[SERVICE] Booking committed successfully with id={booking.id}, business_id={booking.business_id}, contact_id={booking.contact_id}")
         
-        # EXPLICIT EVENT TRIGGER
-        self.automation.handle_booking_created(booking)
+        # EXPLICIT EVENT TRIGGER - wrapped in try/except to prevent rollback
+        try:
+            log_info(f"[SERVICE] Triggering automation event: handle_booking_created")
+            self.automation.handle_booking_created(booking)
+            log_info(f"[SERVICE] Automation completed successfully")
+        except Exception as e:
+            log_warning(f"[SERVICE] Automation failed (non-blocking): {str(e)}", exc_info=True)
         
         return booking
     
