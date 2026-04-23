@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import asyncio
+from sqlalchemy import text
 from app.core.config import settings
 from app.core.logger import log_info, log_error
 from app.core.database import SessionLocal
@@ -69,6 +70,20 @@ def health_check():
 @app.on_event("startup")
 async def startup_event():
     log_info(f"[STARTUP] Starting CareOps API in {settings.ENVIRONMENT} mode")
+
+    # Backward-compatible enum repair:
+    # some databases were initialized with `formstatus` values from form templates only.
+    # bookings also use this enum type for `bookings.form_status`, so ensure required labels exist.
+    db_session = SessionLocal()
+    try:
+        db_session.execute(text("ALTER TYPE formstatus ADD VALUE IF NOT EXISTS 'PENDING'"))
+        db_session.execute(text("ALTER TYPE formstatus ADD VALUE IF NOT EXISTS 'COMPLETED'"))
+        db_session.commit()
+    except Exception as e:
+        db_session.rollback()
+        log_error(f"[STARTUP] Failed to ensure formstatus enum values: {str(e)}")
+    finally:
+        db_session.close()
     
     if not settings.is_production:
         log_info("[STARTUP] Initializing database tables (development mode)")

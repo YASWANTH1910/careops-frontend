@@ -50,6 +50,22 @@ const contactService = {
     },
 
     /**
+     * Submit a public lead/contact form (no auth required)
+     */
+    async createPublicLead(businessId, leadData) {
+        const response = await api.post('/leads/public', {
+            name: leadData.name,
+            email: leadData.email || null,
+            phone: leadData.phone || null,
+            service_interest: leadData.service_interest || null,
+            notes: leadData.notes || null,
+        }, {
+            params: { business_id: businessId }
+        });
+        return response.data;
+    },
+
+    /**
      * Update contact/lead fields
      */
     async updateContact(id, contactData) {

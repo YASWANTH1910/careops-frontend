@@ -16,8 +16,8 @@ class BookingStatus(str, enum.Enum):
 
 class FormStatus(str, enum.Enum):
     """Form completion status enumeration."""
-    PENDING = "pending"
-    COMPLETED = "completed"
+    PENDING = "PENDING"
+    COMPLETED = "COMPLETED"
 
 
 class Booking(Base):

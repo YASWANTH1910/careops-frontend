@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from app.core.logger import log_info, log_error
 from app.models.message import Message, MessageChannel, MessageDirection, MessageStatus
 from app.models.alert import Alert, AlertType, AlertSeverity
+from app.services.email_service import send_email as smtp_send_email
 
 
 class IntegrationService:
@@ -44,6 +45,7 @@ class IntegrationService:
             True if sent successfully, False otherwise
         """
         message = Message(
+            business_id=business_id,
             contact_id=contact_id,
             assigned_user_id=assigned_user_id,
             channel=MessageChannel.EMAIL,
@@ -54,19 +56,26 @@ class IntegrationService:
         )
         
         try:
-            # TODO: Implement actual SendGrid integration
-            # For now, simulate success
             log_info(f"[INTEGRATION] Sending email to {to_email}: {subject}")
-            
-            # Simulate email sending
-            message.status = MessageStatus.SENT
-            message.sent_at = datetime.now(timezone.utc)
-            
+
+            email_sent = smtp_send_email(
+                to_email=to_email,
+                subject=subject,
+                body=content
+            )
+
+            if email_sent:
+                message.status = MessageStatus.SENT
+                message.sent_at = datetime.now(timezone.utc)
+                log_info(f"[INTEGRATION] Email sent successfully to {to_email}")
+            else:
+                message.status = MessageStatus.FAILED
+                message.error_message = "SMTP send failed or SMTP is not configured"
+                log_error(f"[INTEGRATION] Email delivery failed to {to_email}")
+
             self.db.add(message)
             self.db.commit()
-            
-            log_info(f"[INTEGRATION] Email sent successfully to {to_email}")
-            return True
+            return email_sent
             
         except Exception as e:
             log_error(f"[INTEGRATION] Failed to send email to {to_email}: {str(e)}")
@@ -117,6 +126,7 @@ class IntegrationService:
             True if sent successfully, False otherwise
         """
         message = Message(
+            business_id=business_id,
             contact_id=contact_id,
             assigned_user_id=assigned_user_id,
             channel=MessageChannel.SMS,

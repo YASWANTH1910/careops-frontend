@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import { useCareOps } from '../../context/CareOpsContext';
+import { useParams } from 'react-router-dom';
+import contactService from '../../services/contact.service';
 import { CheckCircle, Mail, Phone, User, MessageSquare, Sparkles } from 'lucide-react';
 
 const PublicContactForm = () => {
-    const {
-        findOrCreateContact,
-        findOrCreateConversation,
-        sendWelcomeMessage,
-        addMessageToConversation
-    } = useCareOps();
+    const { businessId } = useParams();
+    const BUSINESS_ID = Number.parseInt(businessId || '2', 10);
     const [submitted, setSubmitted] = useState(false);
+    const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
         name: '',
         email: '',
@@ -46,41 +44,26 @@ const PublicContactForm = () => {
         return Object.keys(newErrors).length === 0;
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
 
         if (!validate()) return;
 
-        // Find or create contact (prevents duplicates)
-        const contact = findOrCreateContact({
-            name: formData.name,
-            email: formData.email,
-            phone: formData.phone
-        });
-
-        // Find or create conversation for this contact
-        const conversation = findOrCreateConversation(contact.id, contact.name, {
-            contactEmail: contact.email,
-            contactPhone: contact.phone,
-            automationStatus: 'Active'
-        });
-
-        // Send automated welcome message
-        sendWelcomeMessage(conversation.id, contact.name);
-
-        // Add customer's initial message if provided
-        if (formData.message.trim()) {
-            addMessageToConversation(conversation.id, {
-                sender: 'customer',
-                content: formData.message,
-                channel: 'form',
-                type: 'manual',
-                deliveryStatus: 'delivered',
-                read: false
+        try {
+            setLoading(true);
+            await contactService.createPublicLead(BUSINESS_ID, {
+                name: formData.name.trim(),
+                email: formData.email.trim(),
+                phone: formData.phone.trim(),
+                notes: formData.message.trim() || null,
             });
+            setSubmitted(true);
+        } catch (error) {
+            const errorMessage = error.response?.data?.detail || error.message || 'Failed to submit contact form';
+            setErrors(prev => ({ ...prev, submit: errorMessage }));
+        } finally {
+            setLoading(false);
         }
-
-        setSubmitted(true);
     };
 
     if (submitted) {
@@ -187,6 +170,11 @@ const PublicContactForm = () => {
                             {errors.contact}
                         </div>
                     )}
+                    {errors.submit && (
+                        <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-red-700 text-sm">
+                            {errors.submit}
+                        </div>
+                    )}
 
                     {/* Message */}
                     <div>
@@ -206,9 +194,10 @@ const PublicContactForm = () => {
 
                     <button
                         type="submit"
+                        disabled={loading}
                         className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold py-4 px-6 rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
                     >
-                        Send Message
+                        {loading ? 'Sending...' : 'Send Message'}
                     </button>
                 </form>
 

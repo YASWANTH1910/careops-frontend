@@ -47,7 +47,7 @@ function App() {
 
                         {/* ── Publicly accessible (no JWT needed) ──────────── */}
                         <Route path="/browse" element={<PublicUserView />} />
-                        <Route path="/contact" element={<PublicContactForm />} />
+                        <Route path="/contact/:businessId?" element={<PublicContactForm />} />
                         <Route path="/book/:businessId?" element={<PublicBookingPage />} />
 
                         {/*
