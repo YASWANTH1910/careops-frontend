@@ -3,6 +3,7 @@
  * 
  * Run these commands in browser console to debug API issues
  */
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
 // Check if token exists
 export const debugToken = () => {
@@ -33,7 +34,7 @@ export const testDashboardAPI = async () => {
     console.log('Token:', token ? 'EXISTS' : 'MISSING');
 
     try {
-        const response = await fetch('http://localhost:8000/dashboard', {
+        const response = await fetch(`${API_BASE_URL}/dashboard`, {
             headers: {
                 'Authorization': `Bearer ${token}`,
                 'Content-Type': 'application/json'

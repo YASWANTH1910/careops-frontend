@@ -5,10 +5,11 @@
  * set your JWT token for testing the API integration.
  * 
  * Usage:
- * 1. Get a token from Swagger UI (http://localhost:8000/docs)
+ * 1. Get a token from Swagger UI (${API_BASE_URL}/docs)
  * 2. Call setToken() in browser console or in your code
  * 3. Refresh the page - the token will be used for all API calls
  */
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
 export const setToken = (token) => {
     localStorage.setItem('access_token', token);
@@ -47,7 +48,7 @@ if (import.meta.env.DEV) {
 🔧 Token Helper Loaded!
 
 To set your token for testing:
-1. Login at http://localhost:8000/docs
+1. Login at ${API_BASE_URL}/docs
 2. Copy your access_token
 3. Run in console: setToken('your_token_here')
 4. Refresh the page

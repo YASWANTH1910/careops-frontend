@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Key, CheckCircle, AlertCircle, Loader } from 'lucide-react';
 import authService from '../services/auth.service';
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+
 const TokenSetup = () => {
     const [token, setToken] = useState('');
     const [message, setMessage] = useState('');
@@ -77,7 +79,7 @@ const TokenSetup = () => {
                 <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 mb-6">
                     <h3 className="font-bold text-blue-900 mb-3">How to get your token:</h3>
                     <ol className="text-sm text-blue-800 space-y-2 list-decimal list-inside">
-                        <li>Open Swagger UI: <a href="http://localhost:8000/docs" target="_blank" rel="noopener noreferrer" className="underline font-mono">http://localhost:8000/docs</a></li>
+                        <li>Open Swagger UI: <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noopener noreferrer" className="underline font-mono">{`${API_BASE_URL}/docs`}</a></li>
                         <li>Find <code className="bg-blue-100 px-2 py-1 rounded">POST /auth/login</code></li>
                         <li>Click "Try it out" and enter your credentials</li>
                         <li>Click "Execute"</li>
